@@ -1,0 +1,19 @@
+{
+  "name": "AEROSHIFT — Neon Flight Arcade",
+  "short_name": "AEROSHIFT",
+  "description": "Master one-touch flight, chain superpowers, and own the endless skyline.",
+  "start_url": "/aeroshift/",
+  "scope": "/aeroshift/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#040713",
+  "theme_color": "#040713",
+  "icons": [
+    {
+      "src": "/aeroshift/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
