@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://shubhamtatvamasi.com/aeroshift/sitemap-index.xml
+Sitemap: https://shubhamtatvamasi.com/aeroshift/sitemap.xml

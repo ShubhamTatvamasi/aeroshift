@@ -12,7 +12,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -43,6 +43,12 @@ jobs:
           node-version: 24
           package-manager: npm
           build-cmd: npm run build
+
+      - name: Install the test browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Run browser tests against the production build
+        run: npm run test:e2e
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

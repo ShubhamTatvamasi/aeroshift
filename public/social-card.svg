@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#040713"/>
+      <stop offset=".55" stop-color="#0c1730"/>
+      <stop offset="1" stop-color="#142b44"/>
+    </linearGradient>
+    <linearGradient id="title" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#e9ffff"/>
+      <stop offset=".45" stop-color="#5cf2ff"/>
+      <stop offset="1" stop-color="#879cff"/>
+    </linearGradient>
+    <linearGradient id="car" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#d9f4ff"/>
+      <stop offset=".4" stop-color="#608da9"/>
+      <stop offset="1" stop-color="#101d33"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#5cf2ff" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#5cf2ff" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="80" height="50" patternUnits="userSpaceOnUse">
+      <path d="M80 0H0V50" fill="none" stroke="#5cf2ff" stroke-opacity=".08"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#grid)"/>
+  <circle cx="935" cy="225" r="310" fill="url(#glow)"/>
+  <g fill="#c4ecff">
+    <circle cx="705" cy="80" r="1.5" opacity=".6"/><circle cx="1070" cy="120" r="1" opacity=".7"/>
+    <circle cx="840" cy="420" r="1" opacity=".5"/><circle cx="1130" cy="370" r="1.5" opacity=".5"/>
+    <circle cx="650" cy="320" r="1" opacity=".4"/><circle cx="1010" cy="510" r="1" opacity=".5"/>
+  </g>
+  <g transform="translate(76 62)">
+    <path d="M0 31 21 0h11l20 31H39L26.5 13 14 31Z" fill="#5cf2ff"/>
+    <text x="70" y="28" fill="#c7e9f5" font-family="monospace" font-size="18" letter-spacing="5">NEON FLIGHT ARCADE</text>
+  </g>
+  <g transform="translate(70 172) skewX(-6)">
+    <text x="0" y="100" fill="#eefaff" font-family="Arial, sans-serif" font-size="128" font-weight="800" font-style="italic" letter-spacing="-10">AERO</text>
+    <text x="0" y="215" fill="url(#title)" font-family="Arial, sans-serif" font-size="128" font-weight="800" font-style="italic" letter-spacing="-10">SHIFT</text>
+  </g>
+  <text x="78" y="445" fill="#d6edf7" font-family="Arial, sans-serif" font-size="29">The skyline is yours.</text>
+  <text x="80" y="493" fill="#7291a8" font-family="monospace" font-size="15" letter-spacing="2">ONE-TOUCH FLIGHT  //  SUPERPOWERS  //  ENDLESS RUNS</text>
+  <g transform="translate(790 268)">
+    <ellipse cx="95" cy="60" rx="210" ry="105" fill="url(#glow)"/>
+    <path d="M-10 56 22 26 91 8 155 18 208 45 171 68 92 82 20 74Z" fill="url(#car)" stroke="#8eefff" stroke-opacity=".4" stroke-width="2"/>
+    <path d="m67 13 38-32 45 9 29 36Z" fill="#3b9db9" stroke="#9ff9ff" stroke-opacity=".7"/>
+    <path d="M13 66 93 76 173 59" fill="none" stroke="#5cf2ff" stroke-width="5"/>
+    <path d="M-8 48-105 62-9 70Z" fill="#5cf2ff" opacity=".75"/>
+    <g fill="#07111f" stroke="#5cf2ff" stroke-width="4">
+      <ellipse cx="49" cy="80" rx="22" ry="9"/><ellipse cx="146" cy="71" rx="22" ry="9"/>
+    </g>
+    <path d="m186 40 28 7-27 8Z" fill="#efffff"/>
+  </g>
+  <path d="M78 556h1044" stroke="#5cf2ff" stroke-opacity=".22"/>
+  <text x="80" y="588" fill="#65879e" font-family="monospace" font-size="13" letter-spacing="3">SHUBHAMTATVAMASI.COM/AEROSHIFT/</text>
+  <text x="1005" y="588" fill="#5cf2ff" font-family="monospace" font-size="13" letter-spacing="2">AS // 01</text>
+</svg>

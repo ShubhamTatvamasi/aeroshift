@@ -1,4 +1,5 @@
 import { AudioSystem } from './audio';
+import { FlightInput } from './input';
 import type {
   GameCallbacks,
   GameStatus,
@@ -14,6 +15,7 @@ import {
   circlesIntersect,
   clamp,
   difficultyAt,
+  energyForDisplay,
   formatScore,
   gapForDifficulty,
   lerp,
@@ -60,6 +62,7 @@ export class AeroShiftGame {
   private readonly resizeObserver: ResizeObserver;
   private readonly motionQuery: MediaQueryList;
   private readonly stars: Star[];
+  private readonly input = new FlightInput();
 
   private animationFrame = 0;
   private lastFrame = 0;
@@ -69,6 +72,7 @@ export class AeroShiftGame {
   private pixelRatio = 1;
   private worldScale = 1;
   private reducedMotion = false;
+  private needsRender = true;
   private random = mulberry32(Date.now());
   private nextEntityId = 1;
 
@@ -81,7 +85,6 @@ export class AeroShiftGame {
   private flash = 0;
   private thrust = false;
   private engaged = false;
-  private activePointer?: number;
 
   private player = { x: 220, y: 360, vy: 0, angle: 0 };
   private obstacles: Obstacle[] = [];
@@ -155,6 +158,8 @@ export class AeroShiftGame {
     this.overdrive = 0;
     this.invulnerable = 0;
     this.pulseTime = 0;
+    this.shake = 0;
+    this.flash = 0;
     this.toast = '';
     this.toastTime = 0;
     this.sectorIndex = 0;
@@ -162,8 +167,13 @@ export class AeroShiftGame {
     this.gateCount = 0;
     this.spawnRemaining = 0;
     this.trailClock = 0;
+    this.snapshotClock = 0;
+    this.accumulator = 0;
+    this.input.clear();
     this.thrust = false;
+    this.audio.setThrust(false);
     this.engaged = false;
+    this.needsRender = true;
     this.player = { x: this.playerX(), y: 360, vy: 0, angle: 0 };
     this.status = 'playing';
     this.spawnGate();
@@ -174,10 +184,31 @@ export class AeroShiftGame {
 
   goToMenu(): void {
     this.status = 'menu';
+    this.input.clear();
     this.thrust = false;
+    this.engaged = false;
     this.obstacles = [];
     this.pickups = [];
     this.particles = [];
+    this.score = 0;
+    this.distance = 0;
+    this.shardCount = 0;
+    this.energy = 0;
+    this.combo = 0;
+    this.newBest = false;
+    this.shield = false;
+    this.chrono = 0;
+    this.overdrive = 0;
+    this.invulnerable = 0;
+    this.pulseTime = 0;
+    this.shake = 0;
+    this.flash = 0;
+    this.toast = '';
+    this.toastTime = 0;
+    this.sectorIndex = 0;
+    this.player.vy = 0;
+    this.player.angle = 0;
+    this.needsRender = true;
     this.audio.stopRun();
     this.emitSnapshot();
   }
@@ -185,7 +216,7 @@ export class AeroShiftGame {
   togglePause(): void {
     if (this.status === 'playing') {
       this.status = 'paused';
-      this.thrust = false;
+      this.clearInput();
       this.audio.pause();
     } else if (this.status === 'paused') {
       this.status = 'playing';
@@ -195,6 +226,7 @@ export class AeroShiftGame {
     } else {
       return;
     }
+    this.needsRender = true;
     this.emitSnapshot();
   }
 
@@ -247,15 +279,14 @@ export class AeroShiftGame {
   private onPointerDown = (event: PointerEvent): void => {
     if (this.status !== 'playing' || event.button !== 0) return;
     event.preventDefault();
-    this.activePointer = event.pointerId;
+    this.input.pressPointer(event.pointerId);
     this.canvas.setPointerCapture(event.pointerId);
-    this.setThrust(true);
+    this.syncThrust();
   };
 
   private onPointerUp = (event: PointerEvent): void => {
-    if (this.activePointer !== undefined && event.pointerId !== this.activePointer) return;
-    this.activePointer = undefined;
-    this.setThrust(false);
+    this.input.releasePointer(event.pointerId);
+    this.syncThrust();
   };
 
   private onKeyDown = (event: KeyboardEvent): void => {
@@ -265,12 +296,15 @@ export class AeroShiftGame {
 
     if (['Space', 'ArrowUp', 'KeyW'].includes(event.code)) {
       event.preventDefault();
-      if (event.repeat) return;
-      if (this.status === 'playing') this.setThrust(true);
-      else if (this.status === 'menu' || this.status === 'gameover') {
+      if (this.status === 'playing') {
+        // Repeated keydown is idempotent and can restore a physically held key.
+        this.input.pressKey(event.code);
+        this.syncThrust();
+      } else if (!event.repeat && (this.status === 'menu' || this.status === 'gameover')) {
         this.start();
-        this.setThrust(true);
-      } else if (this.status === 'paused') this.togglePause();
+        this.input.pressKey(event.code);
+        this.syncThrust();
+      } else if (!event.repeat && this.status === 'paused') this.togglePause();
     } else if (['KeyX', 'ShiftLeft', 'ShiftRight'].includes(event.code)) {
       event.preventDefault();
       if (!event.repeat) this.activatePulse();
@@ -283,11 +317,14 @@ export class AeroShiftGame {
   };
 
   private onKeyUp = (event: KeyboardEvent): void => {
-    if (['Space', 'ArrowUp', 'KeyW'].includes(event.code)) this.setThrust(false);
+    if (['Space', 'ArrowUp', 'KeyW'].includes(event.code)) {
+      this.input.releaseKey(event.code);
+      this.syncThrust();
+    }
   };
 
   private onBlur = (): void => {
-    this.setThrust(false);
+    this.clearInput();
     if (this.status === 'playing') this.togglePause();
   };
 
@@ -298,12 +335,20 @@ export class AeroShiftGame {
   private onMotionChange = (event: MediaQueryListEvent): void => {
     this.reducedMotion = event.matches;
     if (event.matches) this.shake = 0;
+    this.needsRender = true;
   };
 
-  private setThrust(active: boolean): void {
-    if (active && this.status === 'playing') this.engaged = true;
+  private syncThrust(): void {
+    const active = this.status === 'playing' && this.input.isActive;
+    if (active) this.engaged = true;
+    if (this.thrust === active) return;
     this.thrust = active;
     this.audio.setThrust(active);
+  }
+
+  private clearInput(): void {
+    this.input.clear();
+    this.syncThrust();
   }
 
   private resize(): void {
@@ -317,6 +362,7 @@ export class AeroShiftGame {
     this.canvas.width = Math.round(cssWidth * this.pixelRatio);
     this.canvas.height = Math.round(cssHeight * this.pixelRatio);
     this.player.x = this.status === 'menu' ? this.menuPlayerX() : this.playerX();
+    this.needsRender = true;
   }
 
   private frame(timestamp: number): void {
@@ -324,6 +370,7 @@ export class AeroShiftGame {
     this.lastFrame = timestamp;
 
     if (this.status === 'playing') {
+      this.needsRender = true;
       this.accumulator += elapsed;
       while (this.accumulator >= FIXED_STEP) {
         this.update(FIXED_STEP);
@@ -334,27 +381,39 @@ export class AeroShiftGame {
         }
       }
     } else if (this.status === 'menu') {
+      if (!this.reducedMotion || this.particles.length > 0) this.needsRender = true;
       this.updateAmbient(elapsed);
     } else if (this.status === 'gameover') {
+      if (this.particles.length > 0 || this.shake > 0 || this.flash > 0) this.needsRender = true;
       this.time += elapsed * 0.25;
       this.updateParticles(elapsed);
       this.shake = Math.max(0, this.shake - elapsed * 18);
       this.flash = Math.max(0, this.flash - elapsed);
     }
 
-    this.render();
+    if (this.needsRender) {
+      this.render();
+      this.needsRender = false;
+    }
     this.animationFrame = requestAnimationFrame((time) => this.frame(time));
   }
 
   private updateAmbient(dt: number): void {
+    this.player.x = this.menuPlayerX();
+    if (this.reducedMotion) {
+      this.player.y = this.cssWidth < 700 ? 440 : 382;
+      this.player.angle = 0;
+      this.updateParticles(dt);
+      return;
+    }
+
     this.time += dt;
     this.scroll += dt * 24;
-    this.player.x = this.menuPlayerX();
     this.player.y = this.cssWidth < 700 ? 440 + Math.sin(this.time * 1.3) * 12 : 382 + Math.sin(this.time * 1.3) * 15;
     this.player.angle = Math.sin(this.time * 1.3) * 0.035;
     this.trailClock -= dt;
     if (this.trailClock <= 0) {
-      this.trailClock = this.reducedMotion ? 0.12 : 0.045;
+      this.trailClock = 0.045;
       this.emitTrail(0.55);
     }
     this.updateParticles(dt);
@@ -535,16 +594,18 @@ export class AeroShiftGame {
   }
 
   private takeHit(obstacle?: Obstacle): void {
-    if (this.overdrive > 0 || this.invulnerable > 0) {
+    if (this.overdrive > 0) {
       if (obstacle) this.destroyObstacle(obstacle);
       return;
     }
+
+    if (this.invulnerable > 0) return;
 
     if (this.shield) {
       this.shield = false;
       this.invulnerable = 1.25;
       this.combo = 0;
-      if (obstacle) this.destroyObstacle(obstacle);
+      if (obstacle) this.destroyObstacle(obstacle, false);
       this.showToast('AEGIS CONSUMED');
       this.audio.play('shield');
       this.burst(this.player.x, this.player.y, '#59f3ff', 28, 250);
@@ -559,9 +620,9 @@ export class AeroShiftGame {
   private crash(): void {
     if (this.status !== 'playing') return;
     this.status = 'gameover';
-    this.thrust = false;
+    this.clearInput();
     this.combo = 0;
-    this.newBest = this.score > this.best;
+    this.newBest = Math.floor(this.score) > this.best;
     if (this.newBest) {
       this.best = Math.floor(this.score);
       try {
@@ -679,11 +740,11 @@ export class AeroShiftGame {
     this.spawnRemaining = spacing;
   }
 
-  private destroyObstacle(obstacle: Obstacle): void {
+  private destroyObstacle(obstacle: Obstacle, awardScore = true): void {
     if (obstacle.dead) return;
     obstacle.dead = true;
     const y = obstacle.kind === 'gate' ? obstacle.gapY : obstacle.y;
-    this.score += 75;
+    if (awardScore) this.score += 75;
     this.shake = Math.max(this.shake, this.reducedMotion ? 0 : 4);
     this.burst(obstacle.x, y, '#ff668d', this.reducedMotion ? 8 : 18, 220);
     this.burst(obstacle.x, y, '#68efff', this.reducedMotion ? 4 : 10, 170);
@@ -1328,7 +1389,7 @@ export class AeroShiftGame {
       best: Math.max(this.best, Math.floor(this.score)),
       distance: Math.floor(this.distance),
       shards: this.shardCount,
-      energy: Math.round(this.energy),
+      energy: energyForDisplay(this.energy),
       combo: this.combo,
       shield: this.shield,
       chrono: this.chrono,

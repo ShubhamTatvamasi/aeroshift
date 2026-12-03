@@ -45,11 +45,12 @@ npm run preview     # Preview the production build
 ### Browser tests
 
 ```sh
+npm run build
 npx playwright install chromium
 npm run test:e2e
 ```
 
-The browser suite checks hover/launch, keyboard controls, pause/resume, sound persistence, menu restoration, and phone/tablet layouts. On macOS, an existing Chrome installation can be used without downloading Chromium:
+The browser suite runs against the production preview and checks hover/launch, keyboard and touch controls, dialog focus, pause/resume, sound persistence, menu restoration, the no-JavaScript fallback, and phone/tablet layouts. On macOS, an existing Chrome installation can be used without downloading Chromium:
 
 ```sh
 CHROME_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' npm run test:e2e
@@ -66,6 +67,8 @@ The repository should be named **`aeroshift`** to match the configured base path
 5. Do **not** add a `CNAME` file to this repository for the desired subpath setup. Assigning the domain directly to this project would map the domain root to the game instead.
 
 Until the custom domain is inherited, the default project address is `https://shubhamtatvamasi.github.io/aeroshift/`.
+
+A valid sitemap is included at `/aeroshift/sitemap.xml`. Since crawlers read `robots.txt` at the origin root, the root Pages site should also reference `https://shubhamtatvamasi.com/aeroshift/sitemap.xml` for reliable discovery.
 
 If the repository is renamed, update `base` in `astro.config.mjs`, `start_url`/`scope`/icon paths in `public/manifest.webmanifest`, and the URLs in `public/robots.txt` and this file.
 

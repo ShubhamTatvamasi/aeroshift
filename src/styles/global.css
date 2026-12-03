@@ -42,10 +42,14 @@ button {
   font: inherit;
 }
 
-button:focus-visible,
-canvas:focus-visible {
+button:focus-visible {
   outline: 2px solid var(--cyan);
   outline-offset: 4px;
+}
+
+canvas:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: -4px;
 }
 
 button:disabled {
@@ -421,7 +425,7 @@ kbd {
 
 .control-item small {
   margin-top: 4px;
-  color: #59748b;
+  color: #8ba5b8;
   font-size: 7px;
   letter-spacing: 0.05em;
   white-space: nowrap;
@@ -1014,7 +1018,7 @@ kbd {
 .key-hint {
   display: block;
   margin-top: 19px;
-  color: #49677e;
+  color: #829daf;
   font-family: var(--mono);
   font-size: 7px;
   letter-spacing: 0.1em;
@@ -1095,7 +1099,7 @@ kbd {
   flex-direction: column;
   gap: 5px;
   align-items: center;
-  color: #54778f;
+  color: #8aa6b8;
 }
 
 .run-stats > div + div {
@@ -1263,6 +1267,7 @@ kbd {
   }
 
   .control-grid {
+    flex-wrap: wrap;
     gap: 17px;
     margin-top: 22px;
   }
@@ -1283,11 +1288,11 @@ kbd {
   }
 
   .control-item strong {
-    font-size: 7px;
+    font-size: 9px;
   }
 
   .control-item small {
-    font-size: 6px;
+    font-size: 8px;
   }
 
   .vehicle-label {
@@ -1398,7 +1403,7 @@ kbd {
 
   .flight-hint {
     bottom: 128px;
-    font-size: 6px;
+    font-size: 8px;
     letter-spacing: 0.08em;
   }
 
@@ -1540,8 +1545,8 @@ kbd {
   }
 
   .icon-button {
-    width: 36px;
-    height: 36px;
+    width: 44px;
+    height: 44px;
   }
 
   .menu-copy {
@@ -1681,6 +1686,35 @@ kbd {
   .key-hint {
     display: none;
   }
+}
+
+.noscript-fallback {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  padding: 32px;
+  place-items: center;
+  color: #edfaff;
+  background: radial-gradient(circle at 70% 30%, #102c45, #040713 60%);
+  text-align: center;
+}
+
+.noscript-fallback strong {
+  color: var(--cyan);
+  font-size: 28px;
+  font-style: italic;
+  letter-spacing: -0.04em;
+}
+
+.noscript-fallback h1 {
+  margin: 20px 0 8px;
+  font-size: 24px;
+}
+
+.noscript-fallback p {
+  color: #a6bfD1;
+  font-size: 15px;
 }
 
 @media (prefers-reduced-motion: reduce) {

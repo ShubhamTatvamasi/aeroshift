@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { afterUpdate, onMount, tick } from 'svelte';
   import { AeroShiftGame } from '../game/engine';
   import type { GameSnapshot } from '../game/types';
   import { formatScore } from '../game/utils';
@@ -8,6 +8,10 @@
   let canvas: HTMLCanvasElement;
   let game: AeroShiftGame | undefined;
   let muted = false;
+  let dialog: HTMLDivElement | undefined;
+  let previouslyFocused: HTMLElement | null = null;
+  let handledModal: 'paused' | 'gameover' | null = null;
+  let modalOpen = false;
   let snapshot: GameSnapshot = {
     status: 'menu',
     score: 0,
@@ -44,6 +48,47 @@
     muted = game.audio.toggleMuted();
     if (!muted && snapshot.status === 'playing') game.audio.unlock();
   }
+
+  function trapModalFocus(event: KeyboardEvent) {
+    if (event.key !== 'Tab' || !dialog) return;
+    const buttons = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button:not([disabled])'));
+    const first = buttons[0];
+    const last = buttons[buttons.length - 1];
+    if (!first || !last) return;
+
+    const active = document.activeElement;
+    if (!dialog.contains(active)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    } else if (event.shiftKey && active === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  $: modalOpen = snapshot.status === 'paused' || snapshot.status === 'gameover';
+
+  afterUpdate(() => {
+    const currentModal = modalOpen ? snapshot.status as 'paused' | 'gameover' : null;
+    if (currentModal === handledModal) return;
+
+    if (currentModal) {
+      previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      handledModal = currentModal;
+      void tick().then(() => {
+        dialog?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus();
+      });
+    } else {
+      handledModal = null;
+      if (previouslyFocused && document.activeElement === document.body) {
+        previouslyFocused.focus({ preventScroll: true });
+      }
+      previouslyFocused = null;
+    }
+  });
 </script>
 
 <div
@@ -57,6 +102,7 @@
     bind:this={canvas}
     class="game-canvas"
     tabindex="0"
+    inert={modalOpen}
     aria-label="AEROSHIFT flying game. Hold Space, W, the up arrow, or the game screen to rise. Release to descend. Press X for an EMP pulse when charged."
   ></canvas>
 
@@ -66,8 +112,8 @@
     <div class="noise"></div>
   </div>
 
-  <header class="topbar">
-    <button class="mini-brand" aria-label="Return to main menu" disabled={!game} onclick={() => game?.goToMenu()}>
+  <header class="topbar" inert={modalOpen}>
+    <button class="mini-brand" aria-label="AEROSHIFT — return to main menu" disabled={!game} onclick={() => game?.goToMenu()}>
       <span class="brand-mark" aria-hidden="true">
         <svg viewBox="0 0 34 28" fill="none">
           <path d="M3 22 15 4h6l10 18h-8l-6-11-6 11Z" fill="currentColor" />
@@ -86,7 +132,6 @@
       <button
         class="icon-button"
         aria-label={muted ? 'Enable sound' : 'Mute sound'}
-        aria-pressed={muted}
         disabled={!game}
         onclick={toggleSound}
       >
@@ -156,7 +201,7 @@
       </section>
     </main>
   {:else}
-    <section class="flight-hud" aria-label="Flight status">
+    <section class="flight-hud" aria-label="Flight status" inert={modalOpen}>
       <div class="score-block">
         <span>SCORE</span>
         <strong>{formatScore(snapshot.score)}</strong>
@@ -217,7 +262,7 @@
 
   {#if snapshot.status === 'paused'}
     <div class="modal-layer">
-      <div class="game-modal pause-modal" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div bind:this={dialog} class="game-modal pause-modal" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="pause-title" onkeydown={trapModalFocus}>
         <div class="modal-symbol"><Icon name="pause" size={28} /></div>
         <div class="eyebrow centered">FLIGHT SUSPENDED</div>
         <h2 id="pause-title">PAUSED</h2>
@@ -234,7 +279,7 @@
     </div>
   {:else if snapshot.status === 'gameover'}
     <div class="modal-layer gameover-layer">
-      <div class="game-modal gameover-modal" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+      <div bind:this={dialog} class="game-modal gameover-modal" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="gameover-title" onkeydown={trapModalFocus}>
         <div class="eyebrow centered danger"><span></span> CONNECTION TERMINATED <span></span></div>
         <h2 id="gameover-title">SIGNAL LOST</h2>
         {#if snapshot.newBest}

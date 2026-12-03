@@ -4,6 +4,7 @@ import {
   circlesIntersect,
   clamp,
   difficultyAt,
+  energyForDisplay,
   formatScore,
   gapForDifficulty,
   mulberry32,
@@ -76,5 +77,11 @@ describe('difficulty and fair generation', () => {
   it('formats scores consistently for the HUD', () => {
     expect(formatScore(42.9)).toBe('000042');
     expect(formatScore(1234567)).toBe('1234567');
+  });
+
+  it('never presents partial EMP charge as ready', () => {
+    expect(energyForDisplay(99.5)).toBe(99);
+    expect(energyForDisplay(100)).toBe(100);
+    expect(energyForDisplay(112)).toBe(100);
   });
 });

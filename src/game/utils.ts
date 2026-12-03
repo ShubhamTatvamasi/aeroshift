@@ -97,3 +97,8 @@ export function sectorAt(distance: number): { index: number; name: SectorName } 
 export function formatScore(score: number): string {
   return Math.max(0, Math.floor(score)).toString().padStart(6, '0');
 }
+
+/** The UI must never round a partially charged EMP up to a ready-looking 100%. */
+export function energyForDisplay(energy: number): number {
+  return Math.floor(clamp(energy, 0, 100));
+}

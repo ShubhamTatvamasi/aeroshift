@@ -134,5 +134,5 @@ Difficulty reaches full strength at 6,000 meters. Sector changes at 1,200 and 3,
 1. Seeded daily challenge with a shareable result code.
 2. Optional gamepad input and remappable keyboard controls.
 3. Additional handcrafted gate-pattern families and a boss encounter.
-4. Installable offline mode with a service worker and maskable PNG icons.
+4. Installable offline mode with a service worker.
 5. Recorded replay ghosts stored locally.

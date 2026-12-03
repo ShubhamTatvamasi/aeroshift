@@ -17,6 +17,8 @@ export class AudioSystem {
   private noteIndex = 0;
   private muted = false;
   private thrusting = false;
+  private runActive = false;
+  private paused = false;
 
   constructor() {
     try {
@@ -42,6 +44,9 @@ export class AudioSystem {
     } catch {
       // Storage can be unavailable in private browsing; sound still works.
     }
+
+    if (muted) this.stopMusic();
+    else if (this.runActive && !this.paused) this.startMusic();
 
     if (this.context && this.master) {
       this.master.gain.setTargetAtTime(muted ? 0 : 0.42, this.context.currentTime, 0.025);
@@ -77,12 +82,15 @@ export class AudioSystem {
 
   startRun(): void {
     this.unlock();
+    this.runActive = true;
+    this.paused = false;
+    this.setThrust(false);
     if (!this.context || !this.engineBus || !this.musicBus) return;
     const now = this.context.currentTime;
     this.engineBus.gain.cancelScheduledValues(now);
     this.engineBus.gain.setTargetAtTime(0.12, now, 0.12);
     this.musicBus.gain.setTargetAtTime(0.2, now, 0.1);
-    this.startMusic();
+    if (!this.muted) this.startMusic();
     this.play('start');
   }
 
@@ -96,6 +104,8 @@ export class AudioSystem {
   }
 
   pause(): void {
+    this.paused = true;
+    this.stopMusic();
     if (!this.context || !this.engineBus || !this.musicBus) return;
     const now = this.context.currentTime;
     this.engineBus.gain.setTargetAtTime(0, now, 0.06);
@@ -103,7 +113,9 @@ export class AudioSystem {
   }
 
   resume(): void {
+    this.paused = false;
     this.unlock();
+    if (this.runActive && !this.muted) this.startMusic();
     if (!this.context || !this.engineBus || !this.musicBus) return;
     const now = this.context.currentTime;
     this.engineBus.gain.setTargetAtTime(0.12, now, 0.08);
@@ -111,7 +123,10 @@ export class AudioSystem {
   }
 
   stopRun(): void {
-    this.thrusting = false;
+    this.runActive = false;
+    this.paused = false;
+    this.stopMusic();
+    this.setThrust(false);
     if (!this.context || !this.engineBus) return;
     this.engineBus.gain.setTargetAtTime(0, this.context.currentTime, 0.08);
   }
@@ -158,8 +173,9 @@ export class AudioSystem {
   }
 
   destroy(): void {
-    if (this.musicTimer !== undefined) window.clearInterval(this.musicTimer);
-    this.musicTimer = undefined;
+    this.runActive = false;
+    this.paused = false;
+    this.stopMusic();
     for (const oscillator of this.engineOscillators) {
       try {
         oscillator.stop();
@@ -191,18 +207,31 @@ export class AudioSystem {
   }
 
   private startMusic(): void {
-    if (!this.context || this.musicTimer !== undefined) return;
+    if (this.muted || !this.context || this.musicTimer !== undefined) return;
     this.nextNoteTime = this.context.currentTime + 0.08;
     this.noteIndex = 0;
     this.musicTimer = window.setInterval(() => this.scheduleMusic(), 90);
+  }
+
+  private stopMusic(): void {
+    if (this.musicTimer !== undefined) window.clearInterval(this.musicTimer);
+    this.musicTimer = undefined;
   }
 
   private scheduleMusic(): void {
     if (!this.context || !this.musicBus || this.context.state !== 'running') return;
     const bass = [55, 55, 65.41, 55, 82.41, 73.42, 65.41, 49];
     const melody = [220, 329.63, 440, 261.63, 392, 493.88, 329.63, 246.94];
+    const now = this.context.currentTime;
 
-    while (this.nextNoteTime < this.context.currentTime + 0.24) {
+    // Main-thread stalls and background timer throttling must not replay the past.
+    if (this.nextNoteTime < now - 0.3) {
+      const missedSteps = Math.floor((now - this.nextNoteTime) / 0.16);
+      this.nextNoteTime += missedSteps * 0.16;
+      this.noteIndex += missedSteps;
+    }
+
+    while (this.nextNoteTime < now + 0.24) {
       const step = this.noteIndex % 16;
       if (step % 2 === 0) {
         const index = (step / 2) % bass.length;
@@ -226,7 +255,7 @@ export class AudioSystem {
     when?: number,
     destination?: AudioNode,
   ): void {
-    if (!this.context || !this.master) return;
+    if (this.muted || !this.context || !this.master) return;
     const start = when ?? this.context.currentTime;
     const oscillator = this.context.createOscillator();
     const gain = this.context.createGain();
@@ -250,7 +279,7 @@ export class AudioSystem {
   }
 
   private noise(duration: number, volume: number): void {
-    if (!this.context || !this.master) return;
+    if (this.muted || !this.context || !this.master) return;
     const frameCount = Math.floor(this.context.sampleRate * duration);
     const buffer = this.context.createBuffer(1, frameCount, this.context.sampleRate);
     const channel = buffer.getChannelData(0);
