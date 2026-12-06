@@ -577,6 +577,12 @@ kbd {
   pointer-events: none;
 }
 
+/* Wrapper used by the compact flight deck; transparent on desktop so the
+   original absolute HUD layout is untouched. */
+.flight-status {
+  display: contents;
+}
+
 .score-block {
   position: absolute;
   top: max(91px, calc(env(safe-area-inset-top) + 72px));
@@ -1214,12 +1220,18 @@ kbd {
   }
 
   .top-actions {
+    flex: 0 0 auto;
     gap: 7px;
   }
 
   .icon-button {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .mini-brand {
+    min-width: 0;
+    white-space: nowrap;
   }
 
   .main-menu::before {
@@ -1686,6 +1698,463 @@ kbd {
   .key-hint {
     display: none;
   }
+}
+
+/* --------------------------------------------------------------------------
+   Compact flight deck (<= 1024px)
+   The craft flies in a left-hand corridor. Every HUD panel is confined to a
+   right-hand rail or the bottom-right instrument cluster, so the corridor
+   stays clear at every viewport size and power-up state.
+   -------------------------------------------------------------------------- */
+@media (max-width: 1024px) {
+  .game-interface {
+    --hud-edge: max(16px, env(safe-area-inset-right));
+    --hud-bottom: max(16px, calc(env(safe-area-inset-bottom) + 8px));
+    --hud-rail: clamp(150px, 44vw, 176px);
+  }
+
+  .flight-active .system-footer {
+    display: none;
+  }
+
+  .flight-active .mini-brand {
+    opacity: 0.9;
+  }
+
+  .sector-indicator {
+    display: none;
+  }
+
+  .flight-status {
+    position: absolute;
+    top: max(78px, calc(env(safe-area-inset-top) + 66px));
+    right: var(--hud-edge);
+    left: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    align-items: stretch;
+    width: var(--hud-rail);
+  }
+
+  .score-block,
+  .combo-indicator,
+  .active-powers,
+  .combo-indicator + .active-powers {
+    position: static;
+    top: auto;
+    right: auto;
+    left: auto;
+    width: auto;
+  }
+
+  .score-block {
+    text-align: right;
+  }
+
+  .score-block > span {
+    color: #a8c4d4;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+  }
+
+  .score-block > strong {
+    margin: 5px 0 6px;
+    color: #f2fdff;
+    font-size: clamp(27px, 7.4vw, 32px);
+    letter-spacing: 0.04em;
+    text-shadow: 0 0 22px rgba(92, 242, 255, 0.22);
+  }
+
+  .score-block > small {
+    color: #a4bfce;
+    font-size: 10px;
+    letter-spacing: 0.05em;
+    line-height: 1.4;
+  }
+
+  .score-block i {
+    margin: 0 5px;
+    color: #57829b;
+  }
+
+  .combo-indicator {
+    display: inline-flex;
+    gap: 6px;
+    align-items: baseline;
+    align-self: flex-end;
+    padding: 4px 9px 5px;
+    border: 1px solid rgba(92, 242, 255, 0.34);
+    border-radius: 999px;
+    color: var(--cyan);
+    background: rgba(7, 27, 43, 0.86);
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.26);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-shadow: 0 0 10px rgba(92, 242, 255, 0.45);
+  }
+
+  .combo-indicator span {
+    margin: 0;
+    color: #a9dbe4;
+    font-size: 9px;
+    letter-spacing: 0.14em;
+    text-shadow: none;
+  }
+
+  .active-powers {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    align-items: stretch;
+  }
+
+  .active-power {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    gap: 7px;
+    align-items: center;
+    width: auto;
+    min-width: 0;
+    min-height: 38px;
+    padding: 7px 9px;
+    border: 1px solid rgba(128, 196, 219, 0.22);
+    border-left: 2px solid currentColor;
+    border-radius: 6px;
+    background: linear-gradient(90deg, rgba(7, 21, 39, 0.97), rgba(6, 16, 32, 0.88));
+    box-shadow: 0 10px 26px rgba(0, 4, 14, 0.3);
+  }
+
+  .active-power > svg {
+    width: 18px;
+    height: 18px;
+    filter: drop-shadow(0 0 5px currentColor);
+  }
+
+  .active-power span {
+    overflow: hidden;
+    color: #eafaff;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .active-power small {
+    color: currentColor;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  .energy-panel {
+    right: var(--hud-edge);
+    bottom: calc(var(--hud-bottom) + 88px);
+    left: auto;
+    width: var(--hud-rail);
+    padding: 9px 10px 10px;
+    border: 1px solid rgba(128, 196, 219, 0.18);
+    border-radius: 6px;
+    background: linear-gradient(180deg, rgba(7, 21, 39, 0.92), rgba(5, 14, 29, 0.84));
+    box-shadow: 0 10px 26px rgba(0, 4, 14, 0.28);
+  }
+
+  .energy-panel > div:first-child {
+    margin-bottom: 8px;
+    color: #a8c3d3;
+    font-size: 9px;
+    letter-spacing: 0.12em;
+  }
+
+  .energy-panel strong {
+    color: #e4f8ff;
+    font-size: 10px;
+  }
+
+  .energy-track {
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(128, 196, 219, 0.18);
+  }
+
+  .pulse-button {
+    right: var(--hud-edge);
+    bottom: var(--hud-bottom);
+    width: 78px;
+    height: 78px;
+  }
+
+  .pulse-button strong {
+    color: #dcf0f8;
+    font-size: 11px;
+  }
+
+  .pulse-button small {
+    color: #a6c2d1;
+    font-size: 8px;
+    letter-spacing: 0.1em;
+  }
+
+  .flight-hint {
+    right: var(--hud-edge);
+    bottom: calc(var(--hud-bottom) + 138px);
+    left: auto;
+    display: block;
+    width: var(--hud-rail);
+    color: #b9d2df;
+    font-size: 10px;
+    line-height: 1.5;
+    letter-spacing: 0.05em;
+    text-align: right;
+    white-space: normal;
+    text-wrap: balance;
+    transform: none;
+    animation: none;
+  }
+
+  .flight-hint span {
+    display: none;
+  }
+
+  .game-toast {
+    top: auto;
+    right: var(--hud-edge);
+    bottom: calc(var(--hud-bottom) + 176px);
+    left: auto;
+    display: block;
+    width: var(--hud-rail);
+    max-width: none;
+    padding: 10px 11px;
+    border: 1px solid rgba(92, 242, 255, 0.3);
+    border-left: 2px solid var(--cyan);
+    border-radius: 6px;
+    background: rgba(5, 17, 33, 0.95);
+    box-shadow: 0 12px 30px rgba(0, 4, 14, 0.32);
+    font-size: 10px;
+    line-height: 1.5;
+    letter-spacing: 0.06em;
+    text-align: left;
+    white-space: normal;
+    transform: none;
+    animation-name: toast-in-compact;
+  }
+
+  .game-toast span {
+    display: none;
+  }
+}
+
+/* On wider compact screens the transient toast can sit in the open sky
+   between the craft corridor and the right-hand rail. */
+@media (min-width: 701px) and (max-width: 1024px) {
+  .game-toast {
+    top: max(64px, calc(env(safe-area-inset-top) + 52px));
+    right: auto;
+    bottom: auto;
+    left: 50%;
+    width: auto;
+    max-width: min(240px, calc(100vw - 32px));
+    transform: translateX(-50%);
+    animation-name: toast-in;
+  }
+}
+
+/* Short landscape phones/tablets: compress the rail and put the instrument
+   cluster in a single bottom row instead of stacking it up the right edge. */
+@media (max-width: 1024px) and (max-height: 560px) and (min-width: 560px) {
+  .game-interface {
+    --hud-edge: max(14px, env(safe-area-inset-right));
+    --hud-bottom: max(10px, calc(env(safe-area-inset-bottom) + 6px));
+    --hud-rail: clamp(150px, 20vw, 166px);
+  }
+
+  .flight-status {
+    top: max(60px, calc(env(safe-area-inset-top) + 48px));
+    gap: 6px;
+  }
+
+  .score-block > span {
+    font-size: 9px;
+  }
+
+  .score-block > strong {
+    margin: 3px 0 4px;
+    font-size: 23px;
+  }
+
+  .score-block > small {
+    font-size: 9px;
+  }
+
+  .combo-indicator {
+    padding: 3px 8px;
+    font-size: 12px;
+  }
+
+  .combo-indicator span {
+    font-size: 8px;
+  }
+
+  .active-powers {
+    gap: 4px;
+  }
+
+  .active-power {
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    gap: 6px;
+    min-height: 29px;
+    padding: 4px 8px;
+  }
+
+  .active-power > svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .active-power span,
+  .active-power small {
+    font-size: 9px;
+  }
+
+  .pulse-button {
+    width: 68px;
+    height: 68px;
+  }
+
+  .pulse-button > span svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .energy-panel {
+    right: calc(var(--hud-edge) + 82px);
+    bottom: var(--hud-bottom);
+    width: clamp(124px, 22vw, 158px);
+  }
+
+  .flight-hint {
+    right: calc(var(--hud-edge) + 82px + clamp(124px, 22vw, 158px) + 14px);
+    bottom: calc(var(--hud-bottom) + 4px);
+    width: clamp(150px, 24vw, 190px);
+    font-size: 9px;
+    line-height: 1.45;
+    letter-spacing: 0.04em;
+  }
+
+  .game-toast {
+    top: max(60px, calc(env(safe-area-inset-top) + 48px));
+    right: auto;
+    bottom: auto;
+    left: 50%;
+    width: auto;
+    max-width: min(220px, 38vw);
+    transform: translateX(-50%);
+    animation-name: toast-in;
+  }
+}
+
+/* Ultra-short landscape (e.g. 568x320): tighten the rail so it clears the
+   EMP dial even with all three powers and FLOW active. */
+@media (max-width: 1024px) and (max-height: 380px) and (min-width: 560px) {
+  .flight-status {
+    gap: 4px;
+  }
+
+  .score-block > strong {
+    margin: 2px 0 3px;
+    font-size: 21px;
+  }
+
+  .active-powers {
+    gap: 3px;
+  }
+
+  .active-power {
+    min-height: 26px;
+    padding: 3px 8px;
+  }
+
+  .pulse-button {
+    bottom: max(8px, calc(env(safe-area-inset-bottom) + 4px));
+    width: 64px;
+    height: 64px;
+  }
+}
+
+/* Final compact legibility pass. These rules come after the collision-tuned
+   layout above so the smallest functional labels stay readable without
+   changing panel dimensions or disturbing the 320px/short-landscape rails. */
+@media (max-width: 700px) and (min-height: 561px) {
+  .energy-panel > div:first-child {
+    font-size: 10px;
+    letter-spacing: 0.08em;
+  }
+
+  .energy-panel strong {
+    font-size: 11px;
+  }
+
+  .pulse-button strong {
+    font-size: 12px;
+  }
+
+  .pulse-button small {
+    font-size: 9px;
+    letter-spacing: 0.07em;
+  }
+}
+
+/* Tablets have room for a more comfortable instrument scale. */
+@media (min-width: 701px) and (max-width: 1024px) and (min-height: 561px) {
+  .active-power span,
+  .active-power small {
+    font-size: 11px;
+  }
+
+  .energy-panel > div:first-child {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+  }
+
+  .energy-panel strong {
+    font-size: 12px;
+  }
+
+  .pulse-button strong {
+    font-size: 13px;
+  }
+
+  .pulse-button small {
+    font-size: 10px;
+    letter-spacing: 0.08em;
+  }
+
+  .flight-hint,
+  .game-toast {
+    font-size: 11px;
+  }
+}
+
+/* Short landscape improves the two critical readouts without growing the
+   instrument cluster or reducing its clearance. */
+@media (max-width: 1024px) and (max-height: 560px) and (min-width: 560px) {
+  .energy-panel > div:first-child {
+    font-size: 10px;
+    letter-spacing: 0.08em;
+  }
+
+  .pulse-button small {
+    font-size: 9px;
+    letter-spacing: 0.06em;
+  }
+}
+
+@keyframes toast-in-compact {
+  from { opacity: 0; transform: translateX(8px); }
+  to { opacity: 1; transform: translateX(0); }
 }
 
 .noscript-fallback {

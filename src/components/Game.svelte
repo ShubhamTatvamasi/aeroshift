@@ -202,32 +202,34 @@
     </main>
   {:else}
     <section class="flight-hud" aria-label="Flight status" inert={modalOpen}>
-      <div class="score-block">
-        <span>SCORE</span>
-        <strong>{formatScore(snapshot.score)}</strong>
-        <small>{snapshot.distance.toString().padStart(4, '0')} M <i>//</i> {snapshot.shards} SHARDS</small>
-      </div>
-
       <div class="sector-indicator">
         <span>SECTOR 0{snapshot.sectorIndex + 1}</span>
         <strong>{snapshot.sector}</strong>
         <div><i></i><i></i><i></i></div>
       </div>
 
-      {#if snapshot.combo > 1}
-        <div class="combo-indicator"><span>FLOW</span> ×{snapshot.combo}</div>
-      {/if}
+      <div class="flight-status">
+        <div class="score-block">
+          <span>SCORE</span>
+          <strong>{formatScore(snapshot.score)}</strong>
+          <small>{snapshot.distance.toString().padStart(4, '0')} M <i>//</i> {snapshot.shards} SHARDS</small>
+        </div>
 
-      <div class="active-powers">
-        {#if snapshot.shield}
-          <div class="active-power shield-power"><Icon name="shield" size={17} /><span>AEGIS</span><small>ARMED</small></div>
+        {#if snapshot.combo > 1}
+          <div class="combo-indicator"><span>FLOW</span> ×{snapshot.combo}</div>
         {/if}
-        {#if snapshot.chrono > 0}
-          <div class="active-power chrono-power"><Icon name="chrono" size={17} /><span>CHRONO</span><small>{snapshot.chrono.toFixed(1)}S</small></div>
-        {/if}
-        {#if snapshot.overdrive > 0}
-          <div class="active-power overdrive-power"><Icon name="overdrive" size={17} /><span>OVERDRIVE</span><small>{snapshot.overdrive.toFixed(1)}S</small></div>
-        {/if}
+
+        <div class="active-powers">
+          {#if snapshot.shield}
+            <div class="active-power shield-power"><Icon name="shield" size={17} /><span>AEGIS</span><small>ARMED</small></div>
+          {/if}
+          {#if snapshot.chrono > 0}
+            <div class="active-power chrono-power"><Icon name="chrono" size={17} /><span>CHRONO</span><small>{snapshot.chrono.toFixed(1)}S</small></div>
+          {/if}
+          {#if snapshot.overdrive > 0}
+            <div class="active-power overdrive-power"><Icon name="overdrive" size={17} /><span>OVERDRIVE</span><small>{snapshot.overdrive.toFixed(1)}S</small></div>
+          {/if}
+        </div>
       </div>
     </section>
 
