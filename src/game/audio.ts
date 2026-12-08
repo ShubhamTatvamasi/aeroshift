@@ -1,6 +1,6 @@
 import type { PowerKind } from './types';
 
-type SoundName = 'collect' | 'gate' | 'pulse' | 'hit' | 'shield' | 'start';
+type SoundName = 'collect' | 'gate' | 'clean' | 'pulse' | 'hit' | 'shield' | 'start';
 
 const STORAGE_KEY = 'aeroshift-muted';
 
@@ -139,6 +139,10 @@ export class AudioSystem {
         break;
       case 'gate':
         this.tone(240, 0.08, 'triangle', 0.055, 90);
+        break;
+      case 'clean':
+        this.tone(520, 0.11, 'sine', 0.075, 150);
+        this.tone(780, 0.14, 'triangle', 0.045, 120, 0.055);
         break;
       case 'pulse':
         this.tone(130, 0.45, 'sawtooth', 0.14, 760);

@@ -18,6 +18,7 @@ import {
   energyForDisplay,
   formatScore,
   gapForDifficulty,
+  isCleanGate,
   lerp,
   mulberry32,
   nextGapCenter,
@@ -30,7 +31,7 @@ import {
   WORLD_HEIGHT,
 } from './utils';
 
-const BEST_KEY = 'aeroshift-best';
+const BEST_KEY = 'aeroshift-courier-best';
 const FIXED_STEP = 1 / 60;
 const POWER_SEQUENCE: PowerKind[] = ['shield', 'chrono', 'overdrive'];
 const POWER_COLORS: Record<PowerKind, string> = {
@@ -45,6 +46,15 @@ interface Star {
   size: number;
   depth: number;
   phase: number;
+}
+
+interface Callout {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  life: number;
+  maxLife: number;
 }
 
 const SECTORS = [
@@ -74,6 +84,7 @@ export class AeroShiftGame {
   private reducedMotion = false;
   private needsRender = true;
   private random = mulberry32(Date.now());
+  private effectsRandom = mulberry32(Date.now() ^ 0x9e3779b9);
   private nextEntityId = 1;
 
   private status: GameStatus = 'menu';
@@ -90,11 +101,13 @@ export class AeroShiftGame {
   private obstacles: Obstacle[] = [];
   private pickups: Pickup[] = [];
   private particles: Particle[] = [];
+  private callouts: Callout[] = [];
 
   private score = 0;
   private best = 0;
   private distance = 0;
   private shardCount = 0;
+  private cleanGates = 0;
   private energy = 0;
   private combo = 0;
   private newBest = false;
@@ -143,13 +156,18 @@ export class AeroShiftGame {
   }
 
   start(): void {
-    this.random = mulberry32((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0);
+    this.commitBest();
+    const seed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+    this.random = mulberry32(seed);
+    this.effectsRandom = mulberry32(seed ^ 0x9e3779b9);
     this.obstacles = [];
     this.pickups = [];
     this.particles = [];
+    this.callouts = [];
     this.score = 0;
     this.distance = 0;
     this.shardCount = 0;
+    this.cleanGates = 0;
     this.energy = 0;
     this.combo = 0;
     this.newBest = false;
@@ -183,6 +201,7 @@ export class AeroShiftGame {
   }
 
   goToMenu(): void {
+    this.commitBest();
     this.status = 'menu';
     this.input.clear();
     this.thrust = false;
@@ -190,9 +209,11 @@ export class AeroShiftGame {
     this.obstacles = [];
     this.pickups = [];
     this.particles = [];
+    this.callouts = [];
     this.score = 0;
     this.distance = 0;
     this.shardCount = 0;
+    this.cleanGates = 0;
     this.energy = 0;
     this.combo = 0;
     this.newBest = false;
@@ -384,7 +405,9 @@ export class AeroShiftGame {
       if (!this.reducedMotion || this.particles.length > 0) this.needsRender = true;
       this.updateAmbient(elapsed);
     } else if (this.status === 'gameover') {
-      if (this.particles.length > 0 || this.shake > 0 || this.flash > 0) this.needsRender = true;
+      if (this.particles.length > 0 || this.callouts.length > 0 || this.shake > 0 || this.flash > 0) {
+        this.needsRender = true;
+      }
       this.time += elapsed * 0.25;
       this.updateParticles(elapsed);
       this.shake = Math.max(0, this.shake - elapsed * 18);
@@ -445,7 +468,7 @@ export class AeroShiftGame {
     const speed = baseSpeed * worldFactor;
     this.scroll += speed * dt;
     this.distance += speed * dt * 0.1;
-    this.score += speed * dt * 0.1 * (this.overdrive > 0 ? 2 : 1);
+    this.awardScore(speed * dt * 0.1);
 
     this.chrono = Math.max(0, this.chrono - dt);
     this.overdrive = Math.max(0, this.overdrive - dt);
@@ -459,14 +482,17 @@ export class AeroShiftGame {
     const nextSector = sectorAt(this.distance);
     if (nextSector.index !== this.sectorIndex) {
       this.sectorIndex = nextSector.index;
-      this.showToast(nextSector.name);
-      this.flash = 0.3;
+      this.awardScore(500 * nextSector.index);
+      this.addCallout('DISTRICT RELIT', '#ffcf78');
+      this.showToast(`CHARGE DELIVERED // ${nextSector.name}`);
+      this.flash = 0.42;
+      this.audio.play('clean');
     }
 
     const acceleration = this.thrust ? -1250 : 780;
     this.player.vy = clamp(this.player.vy + acceleration * dt, -410, 440);
     this.player.y += this.player.vy * dt;
-    this.player.angle = lerp(this.player.angle, clamp(this.player.vy / 700, -0.42, 0.5), 0.14);
+    this.player.angle = lerp(this.player.angle, clamp(this.player.vy / 1500, -0.18, 0.26), 0.12);
     this.player.x = this.playerX();
 
     this.spawnRemaining -= speed * dt;
@@ -475,8 +501,13 @@ export class AeroShiftGame {
     for (const obstacle of this.obstacles) {
       obstacle.x -= speed * dt;
       if (obstacle.kind === 'gate') {
+        const previousGapY = obstacle.gapY;
         obstacle.gapY = obstacle.baseGapY +
           Math.sin(this.time * obstacle.moveSpeed + obstacle.phase) * obstacle.moveAmplitude;
+        const gapDelta = obstacle.gapY - previousGapY;
+        for (const pickup of this.pickups) {
+          if (pickup.anchorId === obstacle.id) pickup.y += gapDelta;
+        }
       } else {
         obstacle.y = obstacle.baseY + Math.sin(this.time * 2.1 + obstacle.phase) * 42;
       }
@@ -493,6 +524,19 @@ export class AeroShiftGame {
           pickup.x += (dx / distance) * pull;
           pickup.y += (dy / distance) * pull;
         }
+      }
+    }
+
+    // Precision is sampled at the pylon center, then awarded only after the
+    // player clears its trailing edge. A late correction cannot fake a clean run.
+    for (const obstacle of this.obstacles) {
+      if (
+        obstacle.kind === 'gate'
+        && !obstacle.centerChecked
+        && obstacle.x + obstacle.width / 2 < this.player.x
+      ) {
+        obstacle.centerChecked = true;
+        obstacle.clean = isCleanGate(this.player.y, obstacle.gapY, obstacle.gapHeight);
       }
     }
 
@@ -513,11 +557,25 @@ export class AeroShiftGame {
       const edge = obstacle.kind === 'gate' ? obstacle.x + obstacle.width : obstacle.x + obstacle.radius;
       if (!obstacle.passed && edge < this.player.x && !obstacle.dead) {
         obstacle.passed = true;
-        this.combo = Math.min(8, this.combo + 1);
-        this.score += obstacle.kind === 'gate' ? 30 * this.combo : 75;
-        this.energy = Math.min(100, this.energy + 4);
-        this.audio.play('gate');
-        if (this.combo === 4 || this.combo === 8) this.showToast(`FLOW ×${this.combo}`);
+        if (obstacle.kind === 'gate') {
+          const clean = obstacle.clean;
+          this.combo = clean ? Math.min(8, this.combo + 1) : 0;
+          this.awardScore(clean ? 40 * Math.max(1, this.combo) : 20);
+          this.energy = Math.min(100, this.energy + (clean ? 6 : 3));
+          if (clean) {
+            this.cleanGates += 1;
+            const label = this.combo > 1 ? `CLEAN ×${this.combo}` : 'CLEAN LINE';
+            this.addCallout(label, '#8cffff');
+            this.audio.play('clean');
+            if (this.combo === 4 || this.combo === 8) this.showToast(`FLOW ×${this.combo}`);
+          } else {
+            this.audio.play('gate');
+          }
+        } else {
+          this.awardScore(75);
+          this.energy = Math.min(100, this.energy + 3);
+          this.audio.play('gate');
+        }
       }
     }
 
@@ -544,7 +602,7 @@ export class AeroShiftGame {
     const bottomHit = hitbox.y + hitbox.height > PLAY_BOTTOM;
     if (topHit || bottomHit) {
       if (this.shield || this.invulnerable > 0 || this.overdrive > 0) {
-        this.player.y = clamp(this.player.y, PLAY_TOP + 18, PLAY_BOTTOM - 18);
+        this.player.y = clamp(this.player.y, PLAY_TOP + 38, PLAY_BOTTOM - 38);
         this.player.vy = topHit ? 90 : -90;
         if (this.invulnerable <= 0 && this.overdrive <= 0) this.takeHit();
       } else {
@@ -622,15 +680,7 @@ export class AeroShiftGame {
     this.status = 'gameover';
     this.clearInput();
     this.combo = 0;
-    this.newBest = Math.floor(this.score) > this.best;
-    if (this.newBest) {
-      this.best = Math.floor(this.score);
-      try {
-        window.localStorage.setItem(BEST_KEY, String(this.best));
-      } catch {
-        // A blocked storage API should never interrupt a run.
-      }
-    }
+    this.newBest = this.commitBest();
     this.audio.play('hit');
     this.audio.stopRun();
     this.shake = this.reducedMotion ? 0 : 16;
@@ -645,7 +695,7 @@ export class AeroShiftGame {
     if (pickup.kind === 'shard') {
       this.shardCount += 1;
       this.energy = Math.min(100, this.energy + 12.5);
-      this.score += 50 * (1 + this.combo * 0.1);
+      this.awardScore(50 * (1 + this.combo * 0.1));
       this.audio.play('collect');
       this.burst(pickup.x, pickup.y, '#73f7ff', this.reducedMotion ? 3 : 7, 120);
       return;
@@ -664,7 +714,7 @@ export class AeroShiftGame {
       this.showToast('OVERDRIVE · 5S');
     }
     this.energy = Math.min(100, this.energy + 25);
-    this.score += 150;
+    this.awardScore(150);
     this.flash = 0.28;
     this.audio.playPower(power);
     this.burst(pickup.x, pickup.y, POWER_COLORS[power], this.reducedMotion ? 12 : 32, 250);
@@ -689,6 +739,8 @@ export class AeroShiftGame {
       moveAmplitude: moving ? lerp(12, 34, difficulty) : 0,
       moveSpeed: randomRange(this.random, 0.8, 1.2),
       phase: this.random() * Math.PI * 2,
+      centerChecked: false,
+      clean: false,
       passed: false,
       dead: false,
     };
@@ -700,6 +752,7 @@ export class AeroShiftGame {
       this.pickups.push({
         id: this.nextEntityId++,
         kind: power,
+        anchorId: gate.id,
         x: gate.x + gate.width / 2,
         y: gapY,
         radius: 22,
@@ -707,12 +760,19 @@ export class AeroShiftGame {
         dead: false,
       });
     } else {
+      // Later cell trails arc away from the clean line: take the safer gate,
+      // or leave center to charge the EMP faster, then recover before the pylons.
+      const routeOffset = this.gateCount < 2
+        ? 0
+        : randomRange(this.random, -gapHeight * 0.2, gapHeight * 0.2);
+      const arcHeight = Math.min(42, gapHeight * 0.12);
       for (let index = 0; index < 5; index += 1) {
         this.pickups.push({
           id: this.nextEntityId++,
           kind: 'shard',
+          anchorId: gate.id,
           x: gate.x - 92 + index * 46,
-          y: gapY + Math.sin((index / 4) * Math.PI * 2) * Math.min(24, gapHeight * 0.08),
+          y: gapY + routeOffset + Math.sin((index / 4) * Math.PI * 2) * arcHeight,
           radius: 9,
           phase: index * 0.65,
           dead: false,
@@ -722,12 +782,13 @@ export class AeroShiftGame {
 
     const spacing = speed * randomRange(this.random, 1.72, 2.08) * (this.gateCount < 2 ? 1.1 : 1);
     if (this.gateCount >= 4 && this.gateCount % 3 === 1) {
+      const droneY = clamp(gapY + randomRange(this.random, -130, 130), 150, 570);
       this.obstacles.push({
         id: this.nextEntityId++,
         kind: 'drone',
         x: gate.x + spacing * 0.52,
-        y: clamp(gapY + randomRange(this.random, -130, 130), 150, 570),
-        baseY: clamp(gapY + randomRange(this.random, -110, 110), 150, 570),
+        y: droneY,
+        baseY: droneY,
         radius: 27,
         phase: this.random() * Math.PI * 2,
         passed: false,
@@ -740,11 +801,15 @@ export class AeroShiftGame {
     this.spawnRemaining = spacing;
   }
 
+  private awardScore(basePoints: number): void {
+    this.score += basePoints * (this.overdrive > 0 ? 2 : 1);
+  }
+
   private destroyObstacle(obstacle: Obstacle, awardScore = true): void {
     if (obstacle.dead) return;
     obstacle.dead = true;
     const y = obstacle.kind === 'gate' ? obstacle.gapY : obstacle.y;
-    if (awardScore) this.score += 75;
+    if (awardScore) this.awardScore(75);
     this.shake = Math.max(this.shake, this.reducedMotion ? 0 : 4);
     this.burst(obstacle.x, y, '#ff668d', this.reducedMotion ? 8 : 18, 220);
     this.burst(obstacle.x, y, '#68efff', this.reducedMotion ? 4 : 10, 170);
@@ -755,12 +820,12 @@ export class AeroShiftGame {
     const count = this.reducedMotion ? 1 : Math.ceil(intensity);
     for (let index = 0; index < count; index += 1) {
       this.addParticle({
-        x: this.player.x - 41,
-        y: this.player.y + randomRange(this.random, -3, 7),
-        vx: randomRange(this.random, -190, -90) * intensity,
-        vy: randomRange(this.random, -22, 22),
-        life: randomRange(this.random, 0.25, 0.52),
-        size: randomRange(this.random, 2, 5) * intensity,
+        x: this.player.x - 15 + randomRange(this.effectsRandom, -6, 4),
+        y: this.player.y + 19,
+        vx: randomRange(this.effectsRandom, -85, -30) * intensity,
+        vy: randomRange(this.effectsRandom, this.thrust ? 130 : 35, this.thrust ? 240 : 90),
+        life: randomRange(this.effectsRandom, 0.18, 0.4),
+        size: randomRange(this.effectsRandom, 1.5, 4) * intensity,
         color,
         drag: 1.8,
         gravity: 0,
@@ -772,19 +837,19 @@ export class AeroShiftGame {
   private burst(x: number, y: number, color: string, count: number, speed: number): void {
     const actualCount = this.reducedMotion ? Math.ceil(count * 0.35) : count;
     for (let index = 0; index < actualCount; index += 1) {
-      const angle = this.random() * Math.PI * 2;
-      const velocity = randomRange(this.random, speed * 0.25, speed);
+      const angle = this.effectsRandom() * Math.PI * 2;
+      const velocity = randomRange(this.effectsRandom, speed * 0.25, speed);
       this.addParticle({
         x,
         y,
         vx: Math.cos(angle) * velocity,
         vy: Math.sin(angle) * velocity,
-        life: randomRange(this.random, 0.35, 0.9),
-        size: randomRange(this.random, 2, 6),
+        life: randomRange(this.effectsRandom, 0.35, 0.9),
+        size: randomRange(this.effectsRandom, 2, 6),
         color,
         drag: 1.5,
         gravity: 160,
-        shape: this.random() > 0.55 ? 'diamond' : 'circle',
+        shape: this.effectsRandom() > 0.55 ? 'diamond' : 'circle',
       });
     }
   }
@@ -809,6 +874,27 @@ export class AeroShiftGame {
       particle.x += particle.vx * dt;
       particle.y += particle.vy * dt;
     }
+    for (let index = this.callouts.length - 1; index >= 0; index -= 1) {
+      const callout = this.callouts[index];
+      callout.life -= dt;
+      if (callout.life <= 0) {
+        this.callouts.splice(index, 1);
+        continue;
+      }
+      if (!this.reducedMotion) callout.y -= 28 * dt;
+    }
+  }
+
+  private addCallout(text: string, color: string): void {
+    if (this.callouts.length >= 8) this.callouts.shift();
+    this.callouts.push({
+      x: this.player.x + 48,
+      y: this.player.y - 54,
+      text,
+      color,
+      life: 1.05,
+      maxLife: 1.05,
+    });
   }
 
   private render(): void {
@@ -820,12 +906,16 @@ export class AeroShiftGame {
 
     ctx.save();
     if (this.shake > 0 && !this.reducedMotion) {
-      ctx.translate(randomRange(this.random, -this.shake, this.shake), randomRange(this.random, -this.shake, this.shake));
+      ctx.translate(
+        randomRange(this.effectsRandom, -this.shake, this.shake),
+        randomRange(this.effectsRandom, -this.shake, this.shake),
+      );
     }
     this.drawFlightCorridor();
     this.drawPickups();
     this.drawObstacles();
     this.drawParticles();
+    this.drawCallouts();
     if (this.status !== 'gameover' || this.flash > 0.55) this.drawPlayer();
     this.drawPulse();
     ctx.restore();
@@ -945,7 +1035,11 @@ export class AeroShiftGame {
         ctx.lineTo(x + width * 0.49, top - 43);
         ctx.stroke();
       }
-      ctx.fillStyle = parallax < 0.15 ? 'rgba(85, 201, 255, .12)' : 'rgba(118, 172, 255, .16)';
+      const recovery = clamp(this.shardCount / 55 + this.cleanGates / 90 + this.sectorIndex * 0.55, 0, 1);
+      const windowAlpha = parallax < 0.15 ? 0.1 + recovery * 0.16 : 0.14 + recovery * 0.3;
+      ctx.fillStyle = this.sectorIndex === 1
+        ? `rgba(255, 202, 137, ${windowAlpha})`
+        : `rgba(114, 220, 255, ${windowAlpha})`;
       const rows = Math.floor(height / 25);
       for (let row = 1; row < rows; row += 1) {
         if (this.noise(worldIndex * 11 + row * 3.7) > 0.52) {
@@ -1069,6 +1163,19 @@ export class AeroShiftGame {
     for (let y = 35; y < topHeight - 35; y += 52) ctx.fillRect(gate.x + 20, y, gate.width - 40, 5);
     for (let y = bottomY + 34; y < WORLD_HEIGHT; y += 52) ctx.fillRect(gate.x + 20, y, gate.width - 40, 5);
 
+    // Cyan ticks mark the optional precision line; the whole opening remains
+    // safe, but crossing near this line builds FLOW and a larger score award.
+    ctx.shadowColor = '#59efff';
+    ctx.shadowBlur = 9;
+    ctx.strokeStyle = 'rgba(140, 255, 255, .72)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(gate.x + 7, gate.gapY);
+    ctx.lineTo(gate.x + 24, gate.gapY);
+    ctx.moveTo(gate.x + gate.width - 24, gate.gapY);
+    ctx.lineTo(gate.x + gate.width - 7, gate.gapY);
+    ctx.stroke();
+
     if (gate.moveAmplitude > 0) {
       ctx.fillStyle = '#ff9eb8';
       ctx.font = '700 12px ui-monospace, monospace';
@@ -1080,37 +1187,70 @@ export class AeroShiftGame {
 
   private drawDrone(drone: Extract<Obstacle, { kind: 'drone' }>): void {
     const ctx = this.context;
+    const pulse = Math.sin(this.time * 5 + drone.phase);
     ctx.save();
     ctx.translate(drone.x, drone.y);
-    ctx.rotate(this.time * 0.7 + drone.phase);
-    ctx.shadowColor = '#ff4f7f';
-    ctx.shadowBlur = 16;
-    ctx.strokeStyle = '#ff6b92';
-    ctx.lineWidth = 3;
+    ctx.rotate(Math.sin(this.time * 1.7 + drone.phase) * 0.08);
+
+    // A security scanner points into the flight lane while the red eye and
+    // paired rotors keep the hazard silhouette distinct from collectible cells.
+    const scan = ctx.createLinearGradient(0, 8, 0, 68);
+    scan.addColorStop(0, 'rgba(255, 79, 127, .16)');
+    scan.addColorStop(1, 'transparent');
+    ctx.fillStyle = scan;
     ctx.beginPath();
-    for (let index = 0; index < 6; index += 1) {
-      const angle = (index / 6) * Math.PI * 2;
-      const x = Math.cos(angle) * drone.radius;
-      const y = Math.sin(angle) * drone.radius;
-      if (index === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
+    ctx.moveTo(-9, 9);
+    ctx.lineTo(-25, 68);
+    ctx.lineTo(25, 68);
+    ctx.lineTo(9, 9);
     ctx.closePath();
-    ctx.stroke();
-    ctx.rotate(-this.time * 1.6);
-    ctx.fillStyle = '#182038';
+    ctx.fill();
+
+    ctx.shadowColor = '#ff4f7f';
+    ctx.shadowBlur = 14;
+    ctx.strokeStyle = '#ff6b92';
+    ctx.lineWidth = 2;
+    for (const direction of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(direction * 25, -4, 13, 5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 0.42;
+      ctx.beginPath();
+      ctx.ellipse(direction * 25, -4, 17 + pulse * 2, 8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    const body = ctx.createLinearGradient(0, -18, 0, 18);
+    body.addColorStop(0, '#536078');
+    body.addColorStop(0.35, '#1d2942');
+    body.addColorStop(1, '#090f22');
+    ctx.fillStyle = body;
+    ctx.strokeStyle = '#ff6b92';
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.arc(0, 0, 17, 0, Math.PI * 2);
+    ctx.moveTo(-18, -10);
+    ctx.lineTo(-8, -18);
+    ctx.lineTo(10, -18);
+    ctx.lineTo(20, -7);
+    ctx.lineTo(15, 13);
+    ctx.lineTo(0, 20);
+    ctx.lineTo(-16, 11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#080d1c';
+    ctx.beginPath();
+    ctx.ellipse(2, -1, 12, 8, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffdae4';
+    ctx.shadowBlur = 18;
     ctx.beginPath();
-    ctx.arc(0, 0, 5 + Math.sin(this.time * 5) * 1.5, 0, Math.PI * 2);
+    ctx.arc(4, -1, 4.5 + pulse * 1.2, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 112, 151, .5)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(0, 0, 34 + Math.sin(this.time * 3) * 3, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.fillStyle = '#ff4f7f';
+    ctx.fillRect(-7, 13, 14, 2);
     ctx.restore();
   }
 
@@ -1206,105 +1346,240 @@ export class AeroShiftGame {
   private drawPlayer(): void {
     const ctx = this.context;
     const accent = this.overdrive > 0 ? '#ffbd59' : '#5cf2ff';
+    const hovering = this.status === 'menu' || !this.engaged;
+    const legSwing = this.reducedMotion ? 0 : Math.sin(this.time * 7) * 1.5;
     ctx.save();
     ctx.translate(this.player.x, this.player.y);
     ctx.rotate(this.player.angle);
+    if (this.status === 'menu') ctx.scale(1.16, 1.16);
     if (this.invulnerable > 0 && this.overdrive <= 0) {
       ctx.globalAlpha = 0.72 + Math.sin(this.time * 22) * 0.2;
     }
 
-    const flameLength = (this.thrust ? 42 : 25) + Math.sin(this.time * 32) * 7;
-    const flame = ctx.createLinearGradient(-42 - flameLength, 0, -35, 0);
-    flame.addColorStop(0, 'transparent');
-    flame.addColorStop(0.55, `${accent}66`);
-    flame.addColorStop(1, '#e9ffff');
+    // The scarf and downward flame make direction and thrust readable before
+    // the player knows any of the courier fiction or HUD terminology.
+    const scarfWave = this.reducedMotion ? 0 : Math.sin(this.time * 9) * 4;
+    ctx.strokeStyle = '#ff839d';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.shadowColor = '#ff557f';
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.moveTo(-3, -15);
+    ctx.quadraticCurveTo(-25, -22 + scarfWave, -48, -13 - scarfWave * 0.45);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffc0ce';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-6, -16);
+    ctx.quadraticCurveTo(-27, -20 + scarfWave, -46, -13 - scarfWave * 0.45);
+    ctx.stroke();
+
+    const flameLength = (this.thrust ? 45 : hovering ? 18 : 5)
+      + (this.reducedMotion ? 0 : Math.sin(this.time * 34) * (this.thrust ? 6 : 1.5));
+    const flame = ctx.createLinearGradient(0, 16, 0, 23 + flameLength);
+    flame.addColorStop(0, '#f2ffff');
+    flame.addColorStop(0.25, accent);
+    flame.addColorStop(0.68, `${accent}77`);
+    flame.addColorStop(1, 'transparent');
     ctx.fillStyle = flame;
     ctx.shadowColor = accent;
-    ctx.shadowBlur = 18;
-    ctx.beginPath();
-    ctx.moveTo(-34, -5);
-    ctx.lineTo(-42 - flameLength, 2);
-    ctx.lineTo(-34, 9);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.shadowBlur = 15;
-    ctx.fillStyle = '#172941';
-    ctx.beginPath();
-    ctx.moveTo(-28, 3);
-    ctx.lineTo(-43, 20);
-    ctx.lineTo(-4, 12);
-    ctx.lineTo(24, 9);
-    ctx.lineTo(13, 1);
-    ctx.closePath();
-    ctx.fill();
-
-    const body = ctx.createLinearGradient(0, -20, 0, 17);
-    body.addColorStop(0, '#d9f4ff');
-    body.addColorStop(0.35, '#6e9cb7');
-    body.addColorStop(0.55, '#233d5b');
-    body.addColorStop(1, '#0d182d');
-    ctx.fillStyle = body;
-    ctx.beginPath();
-    ctx.moveTo(-42, 6);
-    ctx.lineTo(-29, -8);
-    ctx.lineTo(2, -15);
-    ctx.lineTo(28, -10);
-    ctx.lineTo(46, -1);
-    ctx.lineTo(35, 9);
-    ctx.lineTo(6, 15);
-    ctx.lineTo(-29, 13);
-    ctx.closePath();
-    ctx.fill();
-
-    const cockpit = ctx.createLinearGradient(0, -24, 0, -4);
-    cockpit.addColorStop(0, '#9ff9ff');
-    cockpit.addColorStop(0.35, '#2a93b5');
-    cockpit.addColorStop(1, '#10253e');
-    ctx.fillStyle = cockpit;
-    ctx.beginPath();
-    ctx.moveTo(-8, -14);
-    ctx.lineTo(6, -25);
-    ctx.lineTo(21, -21);
-    ctx.lineTo(32, -9);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(205, 253, 255, .65)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(7, -23);
-    ctx.lineTo(12, -11);
-    ctx.stroke();
-
-    ctx.shadowColor = accent;
-    ctx.shadowBlur = 12;
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(-34, 9);
-    ctx.lineTo(5, 12);
-    ctx.lineTo(34, 6);
-    ctx.stroke();
-
-    for (const x of [-22, 22]) {
-      ctx.fillStyle = '#07111f';
+    ctx.shadowBlur = this.thrust ? 24 : 12;
+    for (const x of [-20, -10]) {
       ctx.beginPath();
-      ctx.ellipse(x, 14, 11, 5, 0, 0, Math.PI * 2);
+      ctx.moveTo(x - 4, 14);
+      ctx.quadraticCurveTo(x - 5, 26, x + Math.sin(this.time * 28 + x) * 2, 23 + flameLength);
+      ctx.quadraticCurveTo(x + 5, 26, x + 4, 14);
+      ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(x, 14, 8, 3, 0, 0, Math.PI * 2);
-      ctx.stroke();
+    }
+    if (this.thrust) {
+      ctx.fillStyle = '#f4ffff';
+      ctx.globalAlpha *= 0.82;
+      for (const x of [-20, -10]) {
+        ctx.beginPath();
+        ctx.moveTo(x - 1.8, 16);
+        ctx.lineTo(x, 34 + flameLength * 0.35);
+        ctx.lineTo(x + 1.8, 16);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.globalAlpha = this.invulnerable > 0 && this.overdrive <= 0
+        ? 0.72 + Math.sin(this.time * 22) * 0.2
+        : 1;
     }
 
-    ctx.fillStyle = '#efffff';
-    ctx.shadowBlur = 16;
+    // Twin jetpack tanks, their brackets, and downward-facing nozzles.
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 10;
+    const pack = ctx.createLinearGradient(-26, 0, -6, 0);
+    pack.addColorStop(0, '#0a1428');
+    pack.addColorStop(0.5, '#42647c');
+    pack.addColorStop(1, '#162b43');
+    ctx.fillStyle = pack;
+    ctx.strokeStyle = '#77dceb';
+    ctx.lineWidth = 1.2;
+    for (const x of [-25, -15]) {
+      ctx.beginPath();
+      ctx.roundRect(x, -13, 10, 29, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = accent;
+      ctx.fillRect(x + 2, 10, 6, 3);
+      ctx.fillStyle = pack;
+    }
+    ctx.strokeStyle = '#99eff8';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(39, -4);
-    ctx.lineTo(47, -1);
-    ctx.lineTo(38, 2);
+    ctx.moveTo(-15, -8);
+    ctx.lineTo(-5, -8);
+    ctx.moveTo(-15, 8);
+    ctx.lineTo(-4, 8);
+    ctx.stroke();
+
+    // Trailing limbs use a compact, tucked flight pose rather than wheels or
+    // a vehicle silhouette. The small motion keeps the pilot feeling alive.
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#172a43';
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(-1, 10);
+    ctx.lineTo(-10, 23 + legSwing);
+    ctx.lineTo(-23, 23 + legSwing);
+    ctx.stroke();
+    ctx.strokeStyle = '#7394aa';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-4, 13);
+    ctx.lineTo(-11, 21 + legSwing);
+    ctx.lineTo(-20, 21 + legSwing);
+    ctx.stroke();
+    ctx.fillStyle = '#091426';
+    ctx.beginPath();
+    ctx.roundRect(-29, 19 + legSwing, 11, 8, 3);
+    ctx.fill();
+
+    ctx.strokeStyle = '#294a65';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(7, 10);
+    ctx.lineTo(12, 23 - legSwing);
+    ctx.lineTo(2, 32 - legSwing);
+    ctx.stroke();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(9, 14);
+    ctx.lineTo(12, 22 - legSwing);
+    ctx.stroke();
+    ctx.fillStyle = '#0a1629';
+    ctx.beginPath();
+    ctx.roundRect(-5, 28 - legSwing, 12, 8, 3);
+    ctx.fill();
+
+    // Rear arm.
+    ctx.strokeStyle = '#1b334e';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(-3, -7);
+    ctx.lineTo(-13, 2);
+    ctx.lineTo(-20, -3);
+    ctx.stroke();
+    ctx.fillStyle = '#c6f6ff';
+    ctx.beginPath();
+    ctx.arc(-20, -3, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Armored courier suit and luminous chest cell.
+    const body = ctx.createLinearGradient(-8, -12, 13, 14);
+    body.addColorStop(0, '#d9f6ff');
+    body.addColorStop(0.35, '#769eb4');
+    body.addColorStop(0.72, '#29475f');
+    body.addColorStop(1, '#12253d');
+    ctx.fillStyle = body;
+    ctx.strokeStyle = '#a6edf5';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-7, -12);
+    ctx.quadraticCurveTo(3, -16, 12, -8);
+    ctx.lineTo(14, 7);
+    ctx.lineTo(8, 15);
+    ctx.lineTo(-4, 13);
+    ctx.lineTo(-10, 2);
     ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#0c1d32';
+    ctx.fillRect(-4, 10, 14, 4);
+    ctx.fillStyle = accent;
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.moveTo(3, -7);
+    ctx.lineTo(8, -2);
+    ctx.lineTo(3, 4);
+    ctx.lineTo(-2, -2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#efffff';
+    ctx.beginPath();
+    ctx.arc(3, -2, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Forward arm and glove.
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#668da5';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(9, -7);
+    ctx.lineTo(20, 0);
+    ctx.lineTo(27, -6);
+    ctx.stroke();
+    ctx.strokeStyle = '#d0f5ff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(11, -9);
+    ctx.lineTo(20, -3);
+    ctx.stroke();
+    ctx.fillStyle = '#d9f8ff';
+    ctx.beginPath();
+    ctx.arc(27, -6, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Helmet: a bright shell, dark wraparound visor, and forward gaze.
+    const helmet = ctx.createLinearGradient(-5, -36, 15, -12);
+    helmet.addColorStop(0, '#f1fcff');
+    helmet.addColorStop(0.5, '#8db2c5');
+    helmet.addColorStop(1, '#2a465e');
+    ctx.fillStyle = helmet;
+    ctx.strokeStyle = '#d5f8ff';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(4, -24, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    const visor = ctx.createLinearGradient(2, -33, 16, -16);
+    visor.addColorStop(0, '#4cd8eb');
+    visor.addColorStop(0.35, '#173e5b');
+    visor.addColorStop(1, '#071526');
+    ctx.fillStyle = visor;
+    ctx.beginPath();
+    ctx.moveTo(3, -34);
+    ctx.quadraticCurveTo(17, -33, 18, -24);
+    ctx.quadraticCurveTo(17, -17, 8, -15);
+    ctx.lineTo(4, -20);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = accent;
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 9;
+    ctx.beginPath();
+    ctx.moveTo(8, -31);
+    ctx.quadraticCurveTo(16, -29, 16, -23);
+    ctx.stroke();
+    ctx.fillStyle = '#efffff';
+    ctx.beginPath();
+    ctx.arc(14, -26, 1.8, 0, Math.PI * 2);
     ctx.fill();
 
     if (this.shield) {
@@ -1315,7 +1590,7 @@ export class AeroShiftGame {
       ctx.shadowColor = '#59f3ff';
       ctx.shadowBlur = 20;
       ctx.beginPath();
-      ctx.ellipse(0, 0, 62 + Math.sin(this.time * 4) * 2, 42, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 48 + Math.sin(this.time * 4) * 2, 56, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.globalAlpha = 0.14;
       ctx.fillStyle = '#59f3ff';
@@ -1324,9 +1599,26 @@ export class AeroShiftGame {
       for (let index = 0; index < 6; index += 1) {
         const angle = this.time * 0.7 + (index / 6) * Math.PI * 2;
         ctx.beginPath();
-        ctx.arc(0, 0, 55, angle, angle + 0.32);
+        ctx.arc(0, 0, 53, angle, angle + 0.32);
         ctx.stroke();
       }
+    }
+    ctx.restore();
+  }
+
+  private drawCallouts(): void {
+    const ctx = this.context;
+    ctx.save();
+    ctx.font = '500 12px "DM Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const callout of this.callouts) {
+      const alpha = clamp(callout.life / callout.maxLife, 0, 1);
+      ctx.globalAlpha = Math.min(1, alpha * 1.8);
+      ctx.fillStyle = callout.color;
+      ctx.shadowColor = callout.color;
+      ctx.shadowBlur = 12;
+      ctx.fillText(callout.text, callout.x, callout.y);
     }
     ctx.restore();
   }
@@ -1389,6 +1681,7 @@ export class AeroShiftGame {
       best: Math.max(this.best, Math.floor(this.score)),
       distance: Math.floor(this.distance),
       shards: this.shardCount,
+      cleanGates: this.cleanGates,
       energy: energyForDisplay(this.energy),
       combo: this.combo,
       shield: this.shield,
@@ -1409,10 +1702,10 @@ export class AeroShiftGame {
 
   private playerHitbox(): Rect {
     return {
-      x: this.player.x - 31,
-      y: this.player.y - 11,
-      width: 65,
-      height: 23,
+      x: this.player.x - 18,
+      y: this.player.y - 35,
+      width: 42,
+      height: 70,
     };
   }
 
@@ -1422,6 +1715,18 @@ export class AeroShiftGame {
 
   private menuPlayerX(): number {
     return this.cssWidth < 700 ? this.width * 0.68 : this.width * 0.73;
+  }
+
+  private commitBest(): boolean {
+    const finalScore = Math.floor(this.score);
+    if (finalScore <= this.best) return false;
+    this.best = finalScore;
+    try {
+      window.localStorage.setItem(BEST_KEY, String(this.best));
+    } catch {
+      // A blocked storage API should never interrupt a run.
+    }
+    return true;
   }
 
   private readBest(): number {

@@ -88,6 +88,11 @@ export function nextGapCenter(
   return clamp(previous + randomRange(random, -maxDelta, maxDelta), 174, 546);
 }
 
+/** A clean gate rewards deliberate centering without making the safe route narrower. */
+export function isCleanGate(playerY: number, gapY: number, gapHeight: number): boolean {
+  return Math.abs(playerY - gapY) <= Math.max(24, gapHeight * 0.16);
+}
+
 export function sectorAt(distance: number): { index: number; name: SectorName } {
   if (distance < 1200) return { index: 0, name: 'NEON HARBOR' };
   if (distance < 3200) return { index: 1, name: 'SOLAR FOUNDRY' };

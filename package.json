@@ -1,9 +1,9 @@
 {
   "name": "aeroshift",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "A neon aerospace arcade game built with Astro and Svelte.",
+  "description": "A neon jetpack courier arcade game built with Astro and Svelte.",
   "scripts": {
     "dev": "astro dev",
     "start": "astro dev",

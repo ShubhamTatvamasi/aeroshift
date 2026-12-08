@@ -6,8 +6,8 @@ test('starts on hover, accepts flight input, and pauses cleanly', async ({ page 
 
   await page.goto('/aeroshift/');
   await expect(page.getByRole('heading', { name: 'AERO SHIFT' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'INITIATE FLIGHT' })).toBeVisible();
-  await page.getByRole('button', { name: 'INITIATE FLIGHT' }).click();
+  await expect(page.getByRole('button', { name: 'START DELIVERY' })).toBeVisible();
+  await page.getByRole('button', { name: 'START DELIVERY' }).click();
 
   await page.waitForTimeout(350);
   await expect(page.locator('.score-block > strong')).toHaveText('000000');
@@ -38,9 +38,9 @@ test('sound control persists and the menu can be restored', async ({ page }) => 
   await page.reload();
   await expect(page.getByRole('button', { name: 'Enable sound' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'INITIATE FLIGHT' }).click();
+  await page.getByRole('button', { name: 'START DELIVERY' }).click();
   await page.getByRole('button', { name: 'AEROSHIFT — return to main menu' }).click();
-  await expect(page.getByRole('button', { name: 'INITIATE FLIGHT' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'START DELIVERY' })).toBeVisible();
 });
 
 for (const viewport of [
@@ -52,7 +52,7 @@ for (const viewport of [
   test(`fits the ${viewport.name} viewport`, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto('/aeroshift/');
-    await expect(page.getByRole('button', { name: 'INITIATE FLIGHT' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'START DELIVERY' })).toBeVisible();
 
     const layout = await page.evaluate(() => {
       const button = document.querySelector('.primary-button')?.getBoundingClientRect();
@@ -91,12 +91,12 @@ const compactViewports = [
 ];
 
 for (const viewport of compactViewports) {
-  test(`keeps the powered ${viewport.name} HUD clear of the craft lane`, async ({ page }) => {
+  test(`keeps the powered ${viewport.name} HUD clear of the pilot lane`, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto('/aeroshift/');
-    await page.getByRole('button', { name: 'INITIATE FLIGHT' }).click();
+    await page.getByRole('button', { name: 'START DELIVERY' }).click();
 
-    // Deterministically render the most crowded HUD state. The craft and its
+    // Deterministically render the most crowded HUD state. The pilot and its
     // canvas remain live; only the conditional power-up DOM is fixture-backed.
     await page.evaluate(() => {
       // Keep these paths in sync with Icon.svelte so powered review screenshots
@@ -140,11 +140,11 @@ for (const viewport of compactViewports) {
       );
       const scale = innerHeight / 720;
       const worldWidth = innerWidth / scale;
-      const craftX = Math.min(240, Math.max(78, worldWidth * 0.2)) * scale;
+      const pilotX = Math.min(240, Math.max(78, worldWidth * 0.2)) * scale;
       // Includes the nose, exhaust, and Aegis ring throughout the whole flight corridor.
-      const craftLane = {
-        left: craftX - 90 * scale,
-        right: craftX + 70 * scale,
+      const pilotLane = {
+        left: pilotX - 90 * scale,
+        right: pilotX + 70 * scale,
         top: 0,
         bottom: innerHeight,
       };
@@ -193,7 +193,7 @@ for (const viewport of compactViewports) {
       });
 
       return {
-        craftCollisions: boxes.filter(({ box }) => overlaps(box, craftLane)).map(({ selector }) => selector),
+        pilotCollisions: boxes.filter(({ box }) => overlaps(box, pilotLane)).map(({ selector }) => selector),
         outsideViewport: boxes.filter(({ insideViewport }) => !insideViewport).map(({ selector }) => selector),
         panelCollisions: boxes.flatMap((a, index) => boxes.slice(index + 1)
           .filter((b) => overlaps(a.box, b.box))
@@ -204,7 +204,7 @@ for (const viewport of compactViewports) {
     });
 
     await page.screenshot({ path: `test-results/powered-${viewport.name}.png` });
-    expect(layout.craftCollisions).toEqual([]);
+    expect(layout.pilotCollisions).toEqual([]);
     expect(layout.outsideViewport).toEqual([]);
     expect(layout.panelCollisions).toEqual([]);
     expect(layout.headerCollision).toBe(false);
@@ -222,12 +222,12 @@ for (const viewport of compactViewports) {
 
 test('game-over focuses retry and instant retry resets the run', async ({ page }) => {
   await page.goto('/aeroshift/');
-  await page.getByRole('button', { name: 'INITIATE FLIGHT' }).click();
+  await page.getByRole('button', { name: 'START DELIVERY' }).click();
   await page.keyboard.down('Space');
   await page.waitForTimeout(140);
   await page.keyboard.up('Space');
 
-  const dialog = page.getByRole('dialog', { name: 'SIGNAL LOST' });
+  const dialog = page.getByRole('dialog', { name: 'LIGHT LOST' });
   await expect(dialog).toBeVisible({ timeout: 6_000 });
   const retry = dialog.getByRole('button', { name: 'FLY AGAIN' });
   await expect(retry).toBeFocused();
@@ -243,7 +243,7 @@ test('the no-JavaScript fallback visibly replaces the disabled game', async ({ b
 
   const fallback = page.locator('.noscript-fallback');
   await expect(fallback).toBeVisible();
-  await expect(fallback.getByText('Enable JavaScript and reload to start your flight.')).toBeVisible();
+  await expect(fallback.getByText('Enable JavaScript and reload to start your delivery.')).toBeVisible();
   const topElement = await page.evaluate(() => {
     const element = document.querySelector('.noscript-fallback');
     if (!element) return '';
@@ -264,7 +264,7 @@ test.describe('mobile touch input', () => {
 
   test('holds and releases flight through the real touch pipeline', async ({ page }) => {
     await page.goto('/aeroshift/');
-    await page.getByRole('button', { name: 'INITIATE FLIGHT' }).tap();
+    await page.getByRole('button', { name: 'START DELIVERY' }).tap();
     const canvas = page.locator('canvas');
     const bounds = await canvas.boundingBox();
     if (!bounds) throw new Error('Canvas has no layout bounds');

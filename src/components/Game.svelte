@@ -18,6 +18,7 @@
     best: 0,
     distance: 0,
     shards: 0,
+    cleanGates: 0,
     energy: 0,
     combo: 0,
     shield: false,
@@ -103,7 +104,7 @@
     class="game-canvas"
     tabindex="0"
     inert={modalOpen}
-    aria-label="AEROSHIFT flying game. Hold Space, W, the up arrow, or the game screen to rise. Release to descend. Press X for an EMP pulse when charged."
+    aria-label="AEROSHIFT jetpack courier game. Hold Space, W, the up arrow, or the game screen to fire your jetpack and rise. Release to fall. Recover light cells and press X for an EMP pulse when charged."
   ></canvas>
 
   <div class="screen-effects" aria-hidden="true">
@@ -143,19 +144,19 @@
   {#if snapshot.status === 'menu'}
     <main class="main-menu">
       <section class="menu-copy" aria-labelledby="game-title">
-        <div class="eyebrow"><span></span> NEON FLIGHT PROTOCOL <b>01</b></div>
+        <div class="eyebrow"><span></span> SKY COURIER PROTOCOL <b>07</b></div>
         <h1 id="game-title"><span>AERO</span><span>SHIFT</span></h1>
-        <p class="tagline">The skyline is yours.</p>
-        <p class="menu-description">Thread the gates. Harvest energy.<br />Outfly the city that never sleeps.</p>
+        <p class="tagline">Bring back the light.</p>
+        <p class="menu-description">The city is going dark. Recover its light cells.<br />Outfly the security grid. Deliver hope.</p>
 
         <button class="primary-button" disabled={!game} onclick={() => game?.start()}>
           <span class="button-icon"><Icon name="play" size={17} /></span>
-          <span>INITIATE FLIGHT</span>
+          <span>START DELIVERY</span>
           <Icon name="arrow" size={21} />
         </button>
 
         <div class="menu-meta">
-          <span><kbd>SPACE</kbd> / TAP TO FLY</span>
+          <span><kbd>SPACE</kbd> / TAP TO THRUST</span>
           {#if snapshot.best > 0}
             <span class="menu-best"><Icon name="trophy" size={14} /> BEST {formatScore(snapshot.best)}</span>
           {/if}
@@ -164,11 +165,11 @@
         <div class="control-grid" id="flight-controls">
           <div class="control-item">
             <span class="control-icon cyan"><Icon name="hold" /></span>
-            <div><strong>HOLD</strong><small>TO RISE</small></div>
+            <div><strong>HOLD</strong><small>TO THRUST</small></div>
           </div>
           <div class="control-item">
             <span class="control-icon violet"><Icon name="release" /></span>
-            <div><strong>RELEASE</strong><small>TO GLIDE</small></div>
+            <div><strong>RELEASE</strong><small>TO FALL</small></div>
           </div>
           <div class="control-item">
             <span class="control-icon amber"><Icon name="pulse" /></span>
@@ -177,12 +178,12 @@
         </div>
       </section>
 
-      <div class="vehicle-label" aria-hidden="true">
-        <span>AS–09</span>
-        <small>HOVER CLASS<br />FLIGHT READY</small>
+      <div class="pilot-label" aria-hidden="true">
+        <span>KITE–07</span>
+        <small>JETPACK READY<br />CENTER GATES FOR FLOW</small>
       </div>
 
-      <section class="power-dock" aria-label="Available superpowers">
+      <section class="power-dock" aria-label="Courier suit systems">
         <article class="power-card shield-card">
           <div class="power-icon"><Icon name="shield" size={24} /></div>
           <div><span>AEGIS</span><p>Absorbs one impact</p></div>
@@ -195,24 +196,28 @@
         </article>
         <article class="power-card overdrive-card">
           <div class="power-icon"><Icon name="overdrive" size={24} /></div>
-          <div><span>OVERDRIVE</span><p>Smash through everything</p></div>
+          <div><span>OVERDRIVE</span><p>Break through security</p></div>
           <small>03</small>
         </article>
       </section>
     </main>
   {:else}
-    <section class="flight-hud" aria-label="Flight status" inert={modalOpen}>
+    <section class="flight-hud" aria-label="Delivery status" inert={modalOpen}>
       <div class="sector-indicator">
         <span>SECTOR 0{snapshot.sectorIndex + 1}</span>
         <strong>{snapshot.sector}</strong>
-        <div><i></i><i></i><i></i></div>
+        <div>
+          <i class:active={snapshot.sectorIndex >= 0}></i>
+          <i class:active={snapshot.sectorIndex >= 1}></i>
+          <i class:active={snapshot.sectorIndex >= 2}></i>
+        </div>
       </div>
 
       <div class="flight-status">
         <div class="score-block">
           <span>SCORE</span>
           <strong>{formatScore(snapshot.score)}</strong>
-          <small>{snapshot.distance.toString().padStart(4, '0')} M <i>//</i> {snapshot.shards} SHARDS</small>
+          <small>{snapshot.distance.toString().padStart(4, '0')} M <i>//</i> {snapshot.shards} CELLS</small>
         </div>
 
         {#if snapshot.combo > 1}
@@ -253,7 +258,7 @@
       </button>
 
       {#if snapshot.distance < 100}
-        <div class="flight-hint"><span></span> HOLD TO FLY · RELEASE TO GLIDE <span></span></div>
+        <div class="flight-hint"><span></span> HOLD TO THRUST · RELEASE TO FALL <span></span></div>
       {/if}
     {/if}
   {/if}
@@ -282,15 +287,16 @@
   {:else if snapshot.status === 'gameover'}
     <div class="modal-layer gameover-layer">
       <div bind:this={dialog} class="game-modal gameover-modal" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="gameover-title" onkeydown={trapModalFocus}>
-        <div class="eyebrow centered danger"><span></span> CONNECTION TERMINATED <span></span></div>
-        <h2 id="gameover-title">SIGNAL LOST</h2>
+        <div class="eyebrow centered danger"><span></span> DELIVERY INTERRUPTED <span></span></div>
+        <h2 id="gameover-title">LIGHT LOST</h2>
         {#if snapshot.newBest}
           <div class="new-best"><Icon name="trophy" size={15} /> NEW PERSONAL BEST</div>
         {/if}
         <div class="final-score"><span>FINAL SCORE</span><strong>{formatScore(snapshot.score)}</strong></div>
         <div class="run-stats">
           <div><Icon name="distance" size={18} /><span>DISTANCE</span><strong>{snapshot.distance} M</strong></div>
-          <div><Icon name="shard" size={18} /><span>SHARDS</span><strong>{snapshot.shards}</strong></div>
+          <div><Icon name="shard" size={18} /><span>CELLS</span><strong>{snapshot.shards}</strong></div>
+          <div><Icon name="pulse" size={18} /><span>CLEAN</span><strong>{snapshot.cleanGates}</strong></div>
           <div><Icon name="trophy" size={18} /><span>BEST</span><strong>{formatScore(snapshot.best)}</strong></div>
         </div>
         <button class="primary-button compact" onclick={() => game?.start()}>
@@ -303,7 +309,7 @@
   {/if}
 
   <footer class="system-footer" aria-hidden="true">
-    <span><i></i> SYSTEM ONLINE</span>
-    <span>AS // 1.0.0</span>
+    <span><i></i> COURIER LINK ONLINE</span>
+    <span>AS // 2.0.0</span>
   </footer>
 </div>

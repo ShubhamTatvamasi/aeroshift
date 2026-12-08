@@ -1,28 +1,34 @@
 # AEROSHIFT
 
-A futuristic, mobile-friendly 2D flying game built with **Astro**, **Svelte 5**, and a dependency-free TypeScript canvas engine. All vehicle art, scenery, particles, music, and effects are generated in code. Fonts are self-hosted.
+A futuristic, mobile-friendly 2D **jetpack courier game** built with **Astro**, **Svelte 5**, and a dependency-free TypeScript canvas engine. All character art, scenery, particles, music, and effects are generated in code. Fonts are self-hosted.
 
 **Production URL:** [shubhamtatvamasi.com/aeroshift/](https://shubhamtatvamasi.com/aeroshift/)
 
 ## Play
 
-- **Hold** the screen, `Space`, `W`, or `↑` to rise.
-- **Release** to glide downward.
-- Collect energy shards and pass gates to charge the EMP.
-- Press `X`, `Shift`, or the on-screen **Pulse** button at 100% charge to clear nearby hazards.
-- Press `Esc` or `P` to pause.
-- The craft hovers before your first input, so there is time to learn the controls.
+You are **KITE–07**, a sky courier carrying light through a city under security lockdown. Recover scattered light cells, cross district beacons, and keep the delivery alive.
 
-### Superpowers
+- **Hold** the screen, `Space`, `W`, or `↑` to fire the jetpack and rise.
+- **Release** to stop thrust and fall.
+- Collect light cells and clear gates to charge the EMP.
+- Press `X`, `Shift`, or the on-screen **Pulse** button at 100% charge to disable nearby security.
+- Cross a gate near its cyan center ticks for a **Clean Line**. Consecutive clean gates build FLOW and multiply the gate award.
+- Follow cell trails for faster EMP charge, or stay near the clean line for a safer route and a higher gate combo.
+- Press `Esc` or `P` to pause.
+- The courier hovers before your first input, so there is time to learn the controls.
+
+Districts relight at **1,200 m** and **3,200 m**, with a delivery bonus and a visual change in the city. The route then continues as an endless score run.
+
+### Suit systems
 
 | Power | Effect |
 | --- | --- |
 | **Aegis** | Absorbs one collision, then grants a brief recovery window. |
 | **Chrono** | Slows the world for six seconds while flight controls remain responsive. |
-| **Overdrive** | Five seconds of invulnerability, double scoring, faster flight, and pickup magnetism. |
-| **EMP Pulse** | Player-triggered shockwave that destroys hazards in its path. |
+| **Overdrive** | Five seconds of invulnerability, double score awards, faster flight, and pickup magnetism. |
+| **EMP Pulse** | Player-triggered shockwave that disables security hazards in its path. |
 
-Runs include three visual sectors, constrained procedural gates, moving gates, drones, score combos, instant retries, synthesized sound, and a locally persisted best score.
+Runs include three visual sectors, constrained procedural gates, moving gates with synchronized pickup trails, security drones, clean-gate combos, instant retries, synthesized sound, and a locally persisted best score. Version 2 uses a new best-score key because its scoring rules differ from the original hovercraft edition.
 
 ## Develop
 
@@ -78,12 +84,12 @@ If the repository is renamed, update `base` in `astro.config.mjs`, `start_url`/`
 src/pages/index.astro       Static metadata and page shell
 src/components/Game.svelte  Menus, HUD, dialogs, and accessible controls
 src/game/engine.ts          Fixed-step simulation, procedural world, and canvas art
-src/game/audio.ts           Web Audio music, engine, and effects
-src/game/utils.ts           Collision math and difficulty rules
+src/game/audio.ts           Web Audio music, jetpack, and effects
+src/game/utils.ts           Collision math, clean-gate rules, and difficulty
 src/styles/global.css       Responsive neon interface
 tests/                      Unit tests
 e2e/                        Browser and responsive-layout tests
-docs/RESEARCH.md            Research findings and implementation decisions
+docs/RESEARCH.md            Review, research, and redesign decisions
 ```
 
 Best scores and mute preferences stay in browser storage. No account, analytics, backend, or third-party runtime service is required.

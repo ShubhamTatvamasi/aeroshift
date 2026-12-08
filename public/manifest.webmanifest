@@ -1,7 +1,7 @@
 {
-  "name": "AEROSHIFT — Neon Flight Arcade",
+  "name": "AEROSHIFT — Sky Courier Arcade",
   "short_name": "AEROSHIFT",
-  "description": "Master one-touch flight, chain superpowers, and own the endless skyline.",
+  "description": "Fire your jetpack, recover light cells, and bring a dark city back to life.",
   "start_url": "/aeroshift/",
   "scope": "/aeroshift/",
   "display": "fullscreen",

@@ -10,13 +10,23 @@
       <stop offset=".45" stop-color="#5cf2ff"/>
       <stop offset="1" stop-color="#879cff"/>
     </linearGradient>
-    <linearGradient id="car" x1="0" y1="0" x2="0" y2="1">
-      <stop stop-color="#d9f4ff"/>
-      <stop offset=".4" stop-color="#608da9"/>
-      <stop offset="1" stop-color="#101d33"/>
+    <linearGradient id="suit" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#f0fcff"/>
+      <stop offset=".4" stop-color="#789fb5"/>
+      <stop offset="1" stop-color="#142840"/>
+    </linearGradient>
+    <linearGradient id="visor" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#5cf2ff"/>
+      <stop offset=".4" stop-color="#1b4863"/>
+      <stop offset="1" stop-color="#071526"/>
+    </linearGradient>
+    <linearGradient id="flame" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#f4ffff"/>
+      <stop offset=".25" stop-color="#5cf2ff"/>
+      <stop offset="1" stop-color="#5cf2ff" stop-opacity="0"/>
     </linearGradient>
     <radialGradient id="glow">
-      <stop stop-color="#5cf2ff" stop-opacity=".2"/>
+      <stop stop-color="#5cf2ff" stop-opacity=".22"/>
       <stop offset="1" stop-color="#5cf2ff" stop-opacity="0"/>
     </radialGradient>
     <pattern id="grid" width="80" height="50" patternUnits="userSpaceOnUse">
@@ -25,34 +35,55 @@
   </defs>
   <rect width="1200" height="630" fill="url(#bg)"/>
   <rect width="1200" height="630" fill="url(#grid)"/>
-  <circle cx="935" cy="225" r="310" fill="url(#glow)"/>
+  <circle cx="915" cy="280" r="330" fill="url(#glow)"/>
+  <g fill="#071225" opacity=".75">
+    <path d="M650 630V450h70v180M735 630V390h82v240M835 630V475h65v155M920 630V420h90v210M1030 630V470h58v160M1100 630V370h75v260"/>
+  </g>
+  <g fill="#72dcff" opacity=".28">
+    <path d="M666 480h38v3h-38zM666 510h38v3h-38zM752 425h48v3h-48zM752 458h48v3h-48zM752 491h48v3h-48zM850 505h35v3h-35zM940 455h50v3h-50zM940 490h50v3h-50zM1115 410h45v3h-45zM1115 447h45v3h-45z"/>
+  </g>
   <g fill="#c4ecff">
     <circle cx="705" cy="80" r="1.5" opacity=".6"/><circle cx="1070" cy="120" r="1" opacity=".7"/>
-    <circle cx="840" cy="420" r="1" opacity=".5"/><circle cx="1130" cy="370" r="1.5" opacity=".5"/>
-    <circle cx="650" cy="320" r="1" opacity=".4"/><circle cx="1010" cy="510" r="1" opacity=".5"/>
+    <circle cx="840" cy="160" r="1" opacity=".5"/><circle cx="1130" cy="270" r="1.5" opacity=".5"/>
+    <circle cx="650" cy="280" r="1" opacity=".4"/><circle cx="1010" cy="510" r="1" opacity=".5"/>
   </g>
   <g transform="translate(76 62)">
     <path d="M0 31 21 0h11l20 31H39L26.5 13 14 31Z" fill="#5cf2ff"/>
-    <text x="70" y="28" fill="#c7e9f5" font-family="monospace" font-size="18" letter-spacing="5">NEON FLIGHT ARCADE</text>
+    <text x="70" y="28" fill="#c7e9f5" font-family="monospace" font-size="18" letter-spacing="5">SKY COURIER ARCADE</text>
   </g>
   <g transform="translate(70 172) skewX(-6)">
     <text x="0" y="100" fill="#eefaff" font-family="Arial, sans-serif" font-size="128" font-weight="800" font-style="italic" letter-spacing="-10">AERO</text>
     <text x="0" y="215" fill="url(#title)" font-family="Arial, sans-serif" font-size="128" font-weight="800" font-style="italic" letter-spacing="-10">SHIFT</text>
   </g>
-  <text x="78" y="445" fill="#d6edf7" font-family="Arial, sans-serif" font-size="29">The skyline is yours.</text>
-  <text x="80" y="493" fill="#7291a8" font-family="monospace" font-size="15" letter-spacing="2">ONE-TOUCH FLIGHT  //  SUPERPOWERS  //  ENDLESS RUNS</text>
-  <g transform="translate(790 268)">
-    <ellipse cx="95" cy="60" rx="210" ry="105" fill="url(#glow)"/>
-    <path d="M-10 56 22 26 91 8 155 18 208 45 171 68 92 82 20 74Z" fill="url(#car)" stroke="#8eefff" stroke-opacity=".4" stroke-width="2"/>
-    <path d="m67 13 38-32 45 9 29 36Z" fill="#3b9db9" stroke="#9ff9ff" stroke-opacity=".7"/>
-    <path d="M13 66 93 76 173 59" fill="none" stroke="#5cf2ff" stroke-width="5"/>
-    <path d="M-8 48-105 62-9 70Z" fill="#5cf2ff" opacity=".75"/>
-    <g fill="#07111f" stroke="#5cf2ff" stroke-width="4">
-      <ellipse cx="49" cy="80" rx="22" ry="9"/><ellipse cx="146" cy="71" rx="22" ry="9"/>
+  <text x="78" y="445" fill="#d6edf7" font-family="Arial, sans-serif" font-size="29">Bring back the light.</text>
+  <text x="80" y="493" fill="#7291a8" font-family="monospace" font-size="15" letter-spacing="2">JETPACK FLIGHT  //  CLEAN GATES  //  SUIT POWERS</text>
+
+  <g transform="translate(905 292) rotate(10)">
+    <ellipse cx="0" cy="35" rx="190" ry="210" fill="url(#glow)"/>
+    <path d="M-8-42Q-75-70-137-28" fill="none" stroke="#ff839d" stroke-width="13" stroke-linecap="round"/>
+    <path d="M-12-45Q-73-62-131-29" fill="none" stroke="#ffc0ce" stroke-width="3" stroke-linecap="round"/>
+    <path d="M-57 20-65 132-42 132-35 20ZM-29 20-31 142-8 142-8 20Z" fill="url(#flame)"/>
+    <g fill="url(#suit)" stroke="#8eefff" stroke-width="3">
+      <rect x="-66" y="-40" width="27" height="78" rx="10"/>
+      <rect x="-34" y="-40" width="27" height="78" rx="10"/>
     </g>
-    <path d="m186 40 28 7-27 8Z" fill="#efffff"/>
+    <path d="M-54 34v14M-20 34v14" stroke="#5cf2ff" stroke-width="9"/>
+    <path d="M-4 30-35 91-82 85M23 31 43 88 9 126" fill="none" stroke="#294a65" stroke-width="27" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M-82 85h-25M9 126H-15" stroke="#091426" stroke-width="24" stroke-linecap="round"/>
+    <path d="M-4-23-42 19-69 2M35-21 73 13 100-8" fill="none" stroke="#668da5" stroke-width="23" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M-8-37Q19-48 42-23L47 26 24 52-10 42-25 2Z" fill="url(#suit)" stroke="#c4f6ff" stroke-width="3"/>
+    <path d="m12-22 18 18-17 22-17-21Z" fill="#5cf2ff"/>
+    <circle cx="13" cy="-3" r="7" fill="#efffff"/>
+    <circle cx="16" cy="-79" r="43" fill="url(#suit)" stroke="#d5f8ff" stroke-width="3"/>
+    <path d="M12-112Q60-108 61-75 57-44 28-41L10-62Z" fill="url(#visor)" stroke="#5cf2ff" stroke-width="3"/>
+    <path d="M29-99q23 8 24 27" fill="none" stroke="#dfffff" stroke-width="5" stroke-linecap="round"/>
   </g>
-  <path d="M78 556h1044" stroke="#5cf2ff" stroke-opacity=".22"/>
-  <text x="80" y="588" fill="#65879e" font-family="monospace" font-size="13" letter-spacing="3">SHUBHAMTATVAMASI.COM/AEROSHIFT/</text>
-  <text x="1005" y="588" fill="#5cf2ff" font-family="monospace" font-size="13" letter-spacing="2">AS // 01</text>
+
+  <g transform="translate(787 505)" font-family="monospace">
+    <path d="M0 0h268" stroke="#5cf2ff" stroke-opacity=".4"/>
+    <text x="0" y="30" fill="#8cffff" font-size="14" letter-spacing="3">KITE–07 // COURIER READY</text>
+  </g>
+  <path d="M78 566h1044" stroke="#5cf2ff" stroke-opacity=".22"/>
+  <text x="80" y="598" fill="#65879e" font-family="monospace" font-size="13" letter-spacing="3">SHUBHAMTATVAMASI.COM/AEROSHIFT/</text>
+  <text x="1005" y="598" fill="#5cf2ff" font-family="monospace" font-size="13" letter-spacing="2">AS // 02</text>
 </svg>

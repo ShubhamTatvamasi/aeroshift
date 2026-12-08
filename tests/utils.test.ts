@@ -7,6 +7,7 @@ import {
   energyForDisplay,
   formatScore,
   gapForDifficulty,
+  isCleanGate,
   mulberry32,
   nextGapCenter,
   rectsIntersect,
@@ -66,6 +67,14 @@ describe('difficulty and fair generation', () => {
       expect(center).toBeGreaterThanOrEqual(174);
       expect(center).toBeLessThanOrEqual(546);
     }
+  });
+
+  it('scores clean gates only inside a readable center window', () => {
+    expect(isCleanGate(360, 360, 280)).toBe(true);
+    expect(isCleanGate(400, 360, 280)).toBe(true);
+    expect(isCleanGate(410, 360, 280)).toBe(false);
+    expect(isCleanGate(336, 360, 100)).toBe(true);
+    expect(isCleanGate(330, 360, 100)).toBe(false);
   });
 
   it('changes sectors at the designed distances', () => {

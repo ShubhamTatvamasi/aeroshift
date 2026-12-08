@@ -24,6 +24,8 @@ export interface Gate extends WorldEntity {
   moveAmplitude: number;
   moveSpeed: number;
   phase: number;
+  centerChecked: boolean;
+  clean: boolean;
   passed: boolean;
 }
 
@@ -40,6 +42,7 @@ export type Obstacle = Gate | Drone;
 
 export interface Pickup extends WorldEntity {
   kind: 'shard' | PowerKind;
+  anchorId?: number;
   y: number;
   radius: number;
   phase: number;
@@ -65,6 +68,7 @@ export interface GameSnapshot {
   best: number;
   distance: number;
   shards: number;
+  cleanGates: number;
   energy: number;
   combo: number;
   shield: boolean;

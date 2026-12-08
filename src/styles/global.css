@@ -431,7 +431,7 @@ kbd {
   white-space: nowrap;
 }
 
-.vehicle-label {
+.pilot-label {
   position: absolute;
   right: 7vw;
   bottom: 25%;
@@ -444,12 +444,12 @@ kbd {
   font-family: var(--mono);
 }
 
-.vehicle-label > span {
+.pilot-label > span {
   font-size: 20px;
   letter-spacing: 0.08em;
 }
 
-.vehicle-label small {
+.pilot-label small {
   color: #54758b;
   font-size: 7px;
   line-height: 1.6;
@@ -663,7 +663,7 @@ kbd {
   background: rgba(105, 157, 184, 0.25);
 }
 
-.sector-indicator i:first-child {
+.sector-indicator i.active {
   background: var(--cyan);
   box-shadow: 0 0 6px var(--cyan);
 }
@@ -1094,7 +1094,7 @@ kbd {
 
 .run-stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   padding: 15px 0;
   border-top: 1px solid rgba(124, 177, 202, 0.1);
   border-bottom: 1px solid rgba(124, 177, 202, 0.1);
@@ -1307,7 +1307,7 @@ kbd {
     font-size: 8px;
   }
 
-  .vehicle-label {
+  .pilot-label {
     display: none;
   }
 
@@ -1599,7 +1599,7 @@ kbd {
 
   .control-grid,
   .power-dock,
-  .vehicle-label {
+  .pilot-label {
     display: none;
   }
 
