@@ -16,7 +16,7 @@ The redesign preserves the input and fixed-step flight model rather than adding 
 | Input feedback | Rear exhaust and “rise / glide” language weakened the connection between holding and climbing. | Downward flames grow on hold; the HUD explicitly says “hold to thrust / release to fall.” |
 | Score mastery | FLOW increased for every surviving gate and drone, making it mostly a survival counter. | Clean gates are sampled at the pylon center. Consecutive clean crossings build FLOW; an off-center crossing resets it. |
 | Route choice | Five shards formed almost the same safe center line through every gate. | Later cell trails arc away from center. Players choose faster EMP charge or an easier clean crossing and can still recover between hazards. |
-| Moving-gate fairness | Pickups retained their initial height when a gate moved, so a supposed safe trail could drift into a pylon. | Every gate-linked pickup inherits the gate's vertical delta before magnetism and collision checks. |
+| Moving-gate fairness | Pickups retained their initial height when a gate moved, and extreme moving trails could lead the taller pilot into a corridor boundary. | Every gate-linked pickup inherits the gate's vertical delta, and gate-center bounds account for trail reach, movement amplitude, pickup bob, and pilot height. |
 | Power scoring | Overdrive doubled passive distance points but not pickups, gates, drones, or EMP destruction despite its description. | One score-award path doubles every award during Overdrive; faster travel remains an additional benefit. |
 | Sector purpose | Sectors were primarily palette swaps, and only the first HUD dot was ever highlighted. | District crossings deliver charge, award a bonus, brighten city windows, announce the delivery, and light the correct sector dots. |
 | Run persistence | A potential best was stored only on crashing; restart or menu exit discarded it. | Best-score commit also happens before restart and menu reset. Version 2 uses a separate key because scoring changed. |
@@ -74,6 +74,7 @@ Orçun Nişli's endless-runner analysis favors pattern recognition, small variat
 - Gate centers still follow a constrained random walk.
 - Spacing is based on current speed, preserving a reaction-time window as speed rises.
 - Cell trails use bounded offsets and arcs that remain inside the gate opening.
+- Gate-center bounds subtract the full trail reach, movement amplitude, pickup bob, and pilot half-height. Even the visible outer edge of an extreme moving trail remains inside the safe corridor; an extreme-request regression test covers both boundaries.
 - Gate-linked pickups move by exactly the same vertical delta as moving gates.
 - Drone height is sampled once, avoiding an initial-position snap on the first update.
 - Clean precision is sampled once at the gate center and awarded only after the trailing edge is cleared.

@@ -3,6 +3,8 @@ import type { Rect, SectorName } from './types';
 export const WORLD_HEIGHT = 720;
 export const PLAY_TOP = 52;
 export const PLAY_BOTTOM = 682;
+export const PILOT_HALF_HEIGHT = 35;
+export const PICKUP_BOB = 4;
 
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -91,6 +93,21 @@ export function nextGapCenter(
 /** A clean gate rewards deliberate centering without making the safe route narrower. */
 export function isCleanGate(playerY: number, gapY: number, gapHeight: number): boolean {
   return Math.abs(playerY - gapY) <= Math.max(24, gapHeight * 0.16);
+}
+
+/** Keep even the outer bob of a moving cell trail inside the pilot-safe corridor. */
+export function gapCenterBounds(
+  gapHeight: number,
+  moveAmplitude: number,
+  hasCellTrail: boolean,
+): { min: number; max: number } {
+  const trailReach = hasCellTrail ? gapHeight * 0.32 : 0;
+  // One extra unit avoids putting a strict collision comparison on a floating-point edge.
+  const margin = moveAmplitude + trailReach + PICKUP_BOB + 1;
+  return {
+    min: PLAY_TOP + PILOT_HALF_HEIGHT + margin,
+    max: PLAY_BOTTOM - PILOT_HALF_HEIGHT - margin,
+  };
 }
 
 export function sectorAt(distance: number): { index: number; name: SectorName } {

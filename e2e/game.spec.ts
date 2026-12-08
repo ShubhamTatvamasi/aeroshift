@@ -141,7 +141,9 @@ for (const viewport of compactViewports) {
       const scale = innerHeight / 720;
       const worldWidth = innerWidth / scale;
       const pilotX = Math.min(240, Math.max(78, worldWidth * 0.2)) * scale;
-      // Includes the nose, exhaust, and Aegis ring throughout the whole flight corridor.
+      // Conservative horizontal padding covers the scarf, jets, and Aegis ring.
+      // Keep this independent of canvas constants so the HUD retains clearance
+      // even if the pilot artwork changes slightly.
       const pilotLane = {
         left: pilotX - 90 * scale,
         right: pilotX + 70 * scale,

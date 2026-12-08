@@ -17,11 +17,14 @@ import {
   difficultyAt,
   energyForDisplay,
   formatScore,
+  gapCenterBounds,
   gapForDifficulty,
   isCleanGate,
   lerp,
   mulberry32,
   nextGapCenter,
+  PICKUP_BOB,
+  PILOT_HALF_HEIGHT,
   PLAY_BOTTOM,
   PLAY_TOP,
   randomRange,
@@ -602,7 +605,11 @@ export class AeroShiftGame {
     const bottomHit = hitbox.y + hitbox.height > PLAY_BOTTOM;
     if (topHit || bottomHit) {
       if (this.shield || this.invulnerable > 0 || this.overdrive > 0) {
-        this.player.y = clamp(this.player.y, PLAY_TOP + 38, PLAY_BOTTOM - 38);
+        this.player.y = clamp(
+          this.player.y,
+          PLAY_TOP + PILOT_HALF_HEIGHT + 3,
+          PLAY_BOTTOM - PILOT_HALF_HEIGHT - 3,
+        );
         this.player.vy = topHit ? 90 : -90;
         if (this.invulnerable <= 0 && this.overdrive <= 0) this.takeHit();
       } else {
@@ -724,10 +731,14 @@ export class AeroShiftGame {
     const difficulty = difficultyAt(this.distance);
     const speed = speedForViewport(this.width, difficulty);
     const gapHeight = gapForDifficulty(difficulty, this.width) + (this.gateCount < 2 ? 18 : 0);
-    const gapY = this.gateCount === 0
+    const requestedGapY = this.gateCount === 0
       ? 360
       : nextGapCenter(this.previousGap, difficulty, this.random);
     const moving = difficulty > 0.4 && this.gateCount % 4 === 2;
+    const moveAmplitude = moving ? lerp(12, 34, difficulty) : 0;
+    const hasPower = this.gateCount > 0 && this.gateCount % 5 === 3;
+    const bounds = gapCenterBounds(gapHeight, moveAmplitude, !hasPower);
+    const gapY = clamp(requestedGapY, bounds.min, bounds.max);
     const gate: Gate = {
       id: this.nextEntityId++,
       kind: 'gate',
@@ -736,7 +747,7 @@ export class AeroShiftGame {
       gapY,
       baseGapY: gapY,
       gapHeight,
-      moveAmplitude: moving ? lerp(12, 34, difficulty) : 0,
+      moveAmplitude,
       moveSpeed: randomRange(this.random, 0.8, 1.2),
       phase: this.random() * Math.PI * 2,
       centerChecked: false,
@@ -746,7 +757,6 @@ export class AeroShiftGame {
     };
     this.obstacles.push(gate);
 
-    const hasPower = this.gateCount > 0 && this.gateCount % 5 === 3;
     if (hasPower) {
       const power = POWER_SEQUENCE[Math.floor(this.gateCount / 5) % POWER_SEQUENCE.length];
       this.pickups.push({
@@ -1257,7 +1267,7 @@ export class AeroShiftGame {
   private drawPickups(): void {
     const ctx = this.context;
     for (const pickup of this.pickups) {
-      const bob = Math.sin(this.time * 3 + pickup.phase) * 4;
+      const bob = Math.sin(this.time * 3 + pickup.phase) * PICKUP_BOB;
       if (pickup.kind === 'shard') {
         ctx.save();
         ctx.translate(pickup.x, pickup.y + bob);
@@ -1703,9 +1713,9 @@ export class AeroShiftGame {
   private playerHitbox(): Rect {
     return {
       x: this.player.x - 18,
-      y: this.player.y - 35,
+      y: this.player.y - PILOT_HALF_HEIGHT,
       width: 42,
-      height: 70,
+      height: PILOT_HALF_HEIGHT * 2,
     };
   }
 

@@ -6,10 +6,15 @@ import {
   difficultyAt,
   energyForDisplay,
   formatScore,
+  gapCenterBounds,
   gapForDifficulty,
   isCleanGate,
   mulberry32,
   nextGapCenter,
+  PICKUP_BOB,
+  PILOT_HALF_HEIGHT,
+  PLAY_BOTTOM,
+  PLAY_TOP,
   rectsIntersect,
   sectorAt,
   speedForViewport,
@@ -66,6 +71,26 @@ describe('difficulty and fair generation', () => {
       center = nextGapCenter(center, 1, random);
       expect(center).toBeGreaterThanOrEqual(174);
       expect(center).toBeLessThanOrEqual(546);
+    }
+  });
+
+  it('keeps extreme moving cell trails inside the pilot-safe corridor', () => {
+    for (const gapHeight of [218, 230, 262, 310]) {
+      for (const moveAmplitude of [0, 12, 34]) {
+        const bounds = gapCenterBounds(gapHeight, moveAmplitude, true);
+        expect(bounds.min).toBeLessThan(bounds.max);
+        const extremeRequests = [174, 546].map((requested) => clamp(requested, bounds.min, bounds.max));
+        for (const baseGapY of extremeRequests) {
+          for (const moveDirection of [-1, 1]) {
+            const movedGapY = baseGapY + moveDirection * moveAmplitude;
+            for (const trailDirection of [-1, 1]) {
+              const cellY = movedGapY + trailDirection * gapHeight * 0.32;
+              expect(cellY - PICKUP_BOB).toBeGreaterThanOrEqual(PLAY_TOP + PILOT_HALF_HEIGHT);
+              expect(cellY + PICKUP_BOB).toBeLessThanOrEqual(PLAY_BOTTOM - PILOT_HALF_HEIGHT);
+            }
+          }
+        }
+      }
     }
   });
 
