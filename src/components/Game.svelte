@@ -2,11 +2,12 @@
   import { afterUpdate, onMount, tick } from 'svelte';
   import { AeroShiftGame } from '../game/engine';
   import type { GameSnapshot } from '../game/types';
+  import type { AeroShiftTestDriver } from '../game/test-driver';
   import { formatScore } from '../game/utils';
   import Icon from './Icon.svelte';
 
   type TestWindow = Window & {
-    __AEROSHIFT_TEST__?: ReturnType<AeroShiftGame['createTestDriver']>;
+    __AEROSHIFT_TEST__?: AeroShiftTestDriver;
   };
 
   let canvas: HTMLCanvasElement;
@@ -43,15 +44,21 @@
     muted = game.isMuted;
 
     // Browser tests drive the real engine and snapshot callback through an
-    // explicit local-only bridge. The production hostname is always inert,
-    // including when somebody appends the test query string manually.
+    // explicit local-only bridge. The driver implementation stays in a lazy
+    // chunk and public-host play never requests it, even with ?e2e=1 appended.
     const testWindow = window as TestWindow;
+    const currentGame = game;
+    let disposed = false;
     const localTestHost = ['127.0.0.1', 'localhost', '::1'].includes(window.location.hostname);
     if (localTestHost && new URLSearchParams(window.location.search).get('e2e') === '1') {
-      testWindow.__AEROSHIFT_TEST__ = game.createTestDriver();
+      void import('../game/test-driver').then(({ createTestDriver }) => {
+        if (disposed || game !== currentGame) return;
+        testWindow.__AEROSHIFT_TEST__ = createTestDriver(currentGame);
+      });
     }
 
     return () => {
+      disposed = true;
       delete testWindow.__AEROSHIFT_TEST__;
       game?.destroy();
       game = undefined;
@@ -288,7 +295,7 @@
   {/if}
 
   {#if snapshot.toast && snapshot.status === 'playing'}
-    <div class="game-toast" role="status" aria-live="polite" aria-label={snapshot.toast}>
+    <div class="game-toast" role="status" aria-live="polite">
       <span class="toast-rule" aria-hidden="true"></span>
       <span class="toast-message toast-message-full">{snapshot.toast}</span>
       <span class="toast-message toast-message-compact">{compactToast(snapshot.toast)}</span>

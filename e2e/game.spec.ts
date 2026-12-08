@@ -1,21 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
-
-type TestDriver = {
-  freeze: () => void;
-  collect: (kind: 'shard' | 'shield' | 'chrono' | 'overdrive') => void;
-  setCombo: (combo: number) => void;
-  advance: (seconds: number) => void;
-};
+import type { AeroShiftTestDriver } from '../src/game/test-driver';
 
 declare global {
   interface Window {
-    __AEROSHIFT_TEST__?: TestDriver;
+    __AEROSHIFT_TEST__?: AeroShiftTestDriver;
   }
 }
 
 async function startDrivenGame(page: Page, viewport = { width: 1280, height: 800 }) {
   await page.setViewportSize(viewport);
   await page.goto('/aeroshift/?e2e=1');
+  await page.waitForFunction(() => typeof window.__AEROSHIFT_TEST__?.freeze === 'function');
   await page.getByRole('button', { name: 'START DELIVERY' }).click();
   await page.evaluate(() => {
     const driver = window.__AEROSHIFT_TEST__;
@@ -289,9 +284,7 @@ for (const viewport of compactViewports) {
       expect(badge.height).toBeLessThanOrEqual(44);
       expect(badge.textOverflows).toBe(false);
       expect(badge.insideViewport).toBe(true);
-      if (!badge.className.includes('shield-power')) {
-        expect(badge.timerFontSize).toBeGreaterThanOrEqual(8);
-      }
+      expect(badge.timerFontSize).toBeGreaterThanOrEqual(8);
     }
     expect(layout.topActionTargets).toHaveLength(2);
     for (const target of layout.topActionTargets) {
@@ -328,6 +321,34 @@ for (const viewport of compactViewports) {
     await expect(page.locator('.shield-power')).toHaveAttribute('aria-label', 'Aegis shield armed, absorbs one impact');
   });
 }
+
+test('announces only the compact toast message on mobile', async ({ page }) => {
+  await startDrivenGame(page, { width: 390, height: 844 });
+  await crowdRealHud(page);
+  const toast = page.locator('.game-toast');
+  await expect(toast).toHaveAttribute('aria-live', 'polite');
+  await expect(toast).not.toHaveAttribute('aria-label');
+  await expect(toast.locator('.toast-message:visible')).toHaveCount(1);
+  await expect(toast).toMatchAriaSnapshot('- status: OVERDRIVE');
+  expect(await toast.evaluate((element) => element.innerText)).toBe('OVERDRIVE');
+  for (const rule of await toast.locator('.toast-rule').all()) {
+    await expect(rule).toHaveAttribute('aria-hidden', 'true');
+  }
+});
+
+test('announces the full desktop toast without an overriding label', async ({ page }) => {
+  await startDrivenGame(page);
+  await crowdRealHud(page);
+  const toast = page.locator('.game-toast');
+  await expect(toast).toHaveAttribute('aria-live', 'polite');
+  await expect(toast).not.toHaveAttribute('aria-label');
+  await expect(toast.locator('.toast-message:visible')).toHaveCount(1);
+  await expect(toast).toMatchAriaSnapshot('- status: OVERDRIVE · 5S');
+  expect(await toast.evaluate((element) => element.innerText)).toBe('OVERDRIVE · 5S');
+  for (const rule of await toast.locator('.toast-rule').all()) {
+    await expect(rule).toHaveAttribute('aria-hidden', 'true');
+  }
+});
 
 test('preserves the desktop powered HUD geometry and evidence', async ({ page }) => {
   await startDrivenGame(page);
