@@ -274,6 +274,61 @@ export class AeroShiftGame {
     this.audio.destroy();
   }
 
+  /**
+   * Deterministic E2E driver for the real simulation. Game.svelte only exposes
+   * this on local test hosts; ordinary and deployed play never create it.
+   */
+  createTestDriver() {
+    const renderFrame = () => {
+      this.needsRender = true;
+      this.render();
+      this.needsRender = false;
+    };
+    return {
+      freeze: () => {
+        cancelAnimationFrame(this.animationFrame);
+        this.animationFrame = 0;
+        renderFrame();
+      },
+      collect: (kind: Pickup['kind']) => {
+        if (this.status !== 'playing') return;
+        const pickup: Pickup = {
+          id: -1,
+          kind,
+          x: this.player.x,
+          y: this.player.y,
+          radius: 0,
+          phase: 0,
+          dead: false,
+        };
+        this.collectPickup(pickup);
+        this.emitSnapshot();
+        renderFrame();
+      },
+      setCombo: (combo: number) => {
+        if (this.status !== 'playing') return;
+        this.combo = clamp(Math.floor(combo), 0, 8);
+        this.emitSnapshot();
+      },
+      advance: (seconds: number) => {
+        if (this.status !== 'playing') return;
+        cancelAnimationFrame(this.animationFrame);
+        this.animationFrame = 0;
+        this.engaged = true;
+        this.obstacles = [];
+        this.pickups = [];
+        this.spawnRemaining = Number.POSITIVE_INFINITY;
+        this.invulnerable = Number.POSITIVE_INFINITY;
+        const steps = Math.max(0, Math.round(seconds / FIXED_STEP));
+        for (let step = 0; step < steps && this.status === 'playing'; step += 1) {
+          this.update(FIXED_STEP);
+        }
+        this.emitSnapshot();
+        renderFrame();
+      },
+    };
+  }
+
   private bindEvents(): void {
     this.canvas.addEventListener('pointerdown', this.onPointerDown);
     this.canvas.addEventListener('pointerup', this.onPointerUp);

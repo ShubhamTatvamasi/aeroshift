@@ -5,6 +5,10 @@
   import { formatScore } from '../game/utils';
   import Icon from './Icon.svelte';
 
+  type TestWindow = Window & {
+    __AEROSHIFT_TEST__?: ReturnType<AeroShiftGame['createTestDriver']>;
+  };
+
   let canvas: HTMLCanvasElement;
   let game: AeroShiftGame | undefined;
   let muted = false;
@@ -38,7 +42,17 @@
     });
     muted = game.isMuted;
 
+    // Browser tests drive the real engine and snapshot callback through an
+    // explicit local-only bridge. The production hostname is always inert,
+    // including when somebody appends the test query string manually.
+    const testWindow = window as TestWindow;
+    const localTestHost = ['127.0.0.1', 'localhost', '::1'].includes(window.location.hostname);
+    if (localTestHost && new URLSearchParams(window.location.search).get('e2e') === '1') {
+      testWindow.__AEROSHIFT_TEST__ = game.createTestDriver();
+    }
+
     return () => {
+      delete testWindow.__AEROSHIFT_TEST__;
       game?.destroy();
       game = undefined;
     };
@@ -48,6 +62,10 @@
     if (!game) return;
     muted = game.audio.toggleMuted();
     if (!muted && snapshot.status === 'playing') game.audio.unlock();
+  }
+
+  function compactToast(message: string) {
+    return message.replace(/ · \d+S$/, '');
   }
 
   function trapModalFocus(event: KeyboardEvent) {
@@ -224,15 +242,21 @@
           <div class="combo-indicator"><span>FLOW</span> ×{snapshot.combo}</div>
         {/if}
 
-        <div class="active-powers">
+        <div class="active-powers" role="list" aria-label="Active suit powers">
           {#if snapshot.shield}
-            <div class="active-power shield-power"><Icon name="shield" size={17} /><span>AEGIS</span><small>ARMED</small></div>
+            <div class="active-power shield-power" role="listitem" aria-label="Aegis shield armed, absorbs one impact">
+              <Icon name="shield" size={17} /><span class="power-name">AEGIS</span><small>ARMED</small>
+            </div>
           {/if}
           {#if snapshot.chrono > 0}
-            <div class="active-power chrono-power"><Icon name="chrono" size={17} /><span>CHRONO</span><small>{snapshot.chrono.toFixed(1)}S</small></div>
+            <div class="active-power chrono-power" role="listitem" aria-label={`Chrono field, ${snapshot.chrono.toFixed(1)} seconds remaining`}>
+              <Icon name="chrono" size={17} /><span class="power-name">CHRONO</span><small>{snapshot.chrono.toFixed(1)}S</small>
+            </div>
           {/if}
           {#if snapshot.overdrive > 0}
-            <div class="active-power overdrive-power"><Icon name="overdrive" size={17} /><span>OVERDRIVE</span><small>{snapshot.overdrive.toFixed(1)}S</small></div>
+            <div class="active-power overdrive-power" role="listitem" aria-label={`Overdrive, ${snapshot.overdrive.toFixed(1)} seconds remaining`}>
+              <Icon name="overdrive" size={17} /><span class="power-name">OVERDRIVE</span><small>{snapshot.overdrive.toFixed(1)}S</small>
+            </div>
           {/if}
         </div>
       </div>
@@ -264,7 +288,12 @@
   {/if}
 
   {#if snapshot.toast && snapshot.status === 'playing'}
-    <div class="game-toast" role="status" aria-live="polite"><span></span>{snapshot.toast}<span></span></div>
+    <div class="game-toast" role="status" aria-live="polite" aria-label={snapshot.toast}>
+      <span class="toast-rule" aria-hidden="true"></span>
+      <span class="toast-message toast-message-full">{snapshot.toast}</span>
+      <span class="toast-message toast-message-compact">{compactToast(snapshot.toast)}</span>
+      <span class="toast-rule" aria-hidden="true"></span>
+    </div>
   {/if}
 
   {#if snapshot.status === 'paused'}

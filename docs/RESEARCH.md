@@ -142,6 +142,14 @@ Astro ships static HTML by default and hydrates only interactive islands. Canvas
 
 Sources: [Astro — Islands architecture](https://docs.astro.build/en/concepts/islands/), [Astro — Svelte integration](https://docs.astro.build/en/guides/integrations-guide/svelte/)
 
+### 9. A mobile HUD should expose decisions, not build a dashboard
+
+Phone HUD guidance favors a clear play path, minimal decision-relevant readouts, and narrow strips or chips over stacked panels. Ability and buff conventions likewise favor distinct icons with a short numeric duration over labeled stat cards. Touch sizing applies to interactive controls, not informational badges.
+
+**Decision:** at widths up to 1024px, AEROSHIFT uses one compact flight deck: score and FLOW share a row, Aegis/Chrono/Overdrive become 40px color- and shape-coded badges with armed/second readouts, and transient messages become small chips without repeating power countdowns. The radial EMP control is the only compact charge meter and stays comfortably tappable; the separate rectangular EMP panel remains desktop-only. Header controls retain 44px targets, all edge HUD respects safe-area insets, and the canvas remains edge-to-edge at `100dvh`. Desktop geometry and gameplay rules do not change.
+
+Sources: [Floow — How to Make a Game App UI](https://www.floow.design/blog/how-to-make-a-game-app-ui), [Partii — Game UI](https://partii.games/docs/build/game-ui), [Stray Spark — Ability & Buff System for Action RPGs](https://www.strayspark.studio/blog/ability-buff-system-action-rpgs-ue5)
+
 ## Gameplay rules after the redesign
 
 | System | Rule |
